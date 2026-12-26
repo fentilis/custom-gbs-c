@@ -467,6 +467,24 @@ const savePreset = () => {
     .catch(() => {});
 };
 
+const deletePreset = () => {
+  const slot = document.querySelector('[gbs-role="slot"][active]');
+  const name = slot && slot.getAttribute("gbs-name");
+
+  if (!name || name.trim() === "Empty" || !confirm(`Delete preset "${name}"?`)) {
+    return;
+  }
+
+  // the firmware deletes the selected slot and moves later ones up
+  fetch(`/slot/remove?1&${+new Date()}`)
+    .then(() => fetchSlotNames())
+    .then((success: boolean) => {
+      if (success) {
+        updateSlotNames();
+      }
+    });
+};
+
 const loadPreset = () => {
   loadUser("3").then(() => {
     if (GBSStorage.read("customSlotFilters") === true) {
@@ -1128,6 +1146,14 @@ const initClearButton = () => {
   });
 };
 
+const initOutputToggle = () => {
+  const button = document.querySelector("[gbs-output-toggle]");
+
+  button.addEventListener("click", () => {
+    document.body.classList.toggle("gbs-output-hide");
+  });
+};
+
 const initControlMobileKeys = () => {
   const controls = document.querySelectorAll("[gbs-control-target]");
   const controlsKeys = document.querySelectorAll("[gbs-control-key]");
@@ -1358,24 +1384,40 @@ const initUI = () => {
   initMenuButtons();
   initGBSButtons();
   initClearButton();
+  initOutputToggle();
   initControlMobileKeys();
   initUnloadListener();
   initDeveloperMode();
   initHelp();
 };
 
+const initStars = () => {
+  const sky = document.createElement("div");
+  sky.className = "gbs-stars";
+
+  const count = Math.round((screen.width * screen.height) / 9000);
+  for (let i = 0; i < count; i++) {
+    const star = document.createElement("i");
+    const size = Math.random() < 0.93 ? 0.8 + Math.random() : 2 + Math.random();
+    const time = 2 + Math.random() * 5;
+
+    star.style.cssText =
+      `left:${Math.random() * 100}%;top:${Math.random() * 100}%;` +
+      `width:${size}px;height:${size}px;--peak:${0.3 + Math.random() * 0.7};` +
+      `animation-duration:${time}s;animation-delay:-${Math.random() * time}s`;
+    sky.appendChild(star);
+  }
+  document.body.appendChild(sky);
+};
+
 const main = () => {
+  initStars();
   const ip = location.hostname;
   GBSControl.serverIP = ip;
   GBSControl.webSocketServerUrl = `ws://${ip}:81/`;
-  document
-    .querySelector(".gbs-loader img")
-    .setAttribute(
-      "src",
-      document.head
-        .querySelector('[rel="apple-touch-icon"]')
-        .getAttribute("href")
-    );
+  const logo = document.querySelector(".gbs-menu__logo").cloneNode(true) as Element;
+  logo.setAttribute("class", "gbs-loader__logo");
+  document.querySelector(".gbs-loader").appendChild(logo);
   fetchSlotNamesAndInit();
 };
 

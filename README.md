@@ -19,11 +19,4 @@ Supported standards are NTSC / PAL, the EDTV and HD formats, as well as VGA from
 Sources can be connected via RGB/HV (VGA), RGBS (game consoles, SCART) or Component Video (YUV).
 Various variations are supported, such as the PlayStation 2's VGA modes that run over Component cables.
 
-Gbscontrol is a continuation of previous work by dooklink, mybook4, Ian Stedman and others.  
-
-Bob from RetroRGB did an overview video on the project. This is a highly recommended watch!   
-https://www.youtube.com/watch?v=fmfR0XI5czI
-
-Development threads:  
-https://shmups.system11.org/viewtopic.php?f=6&t=52172   
-https://circuit-board.de/forum/index.php/Thread/15601-GBS-8220-Custom-Firmware-in-Arbeit/   
+ Custom software build for a personal GBS8200 device with an ESP-12E module and a Si5351 clock generator. Primarily focused for PS2 display projection on a 1080p screen.

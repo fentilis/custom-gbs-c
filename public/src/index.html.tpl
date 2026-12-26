@@ -28,12 +28,6 @@
           <path
             fill-rule="evenodd"
             clip-rule="evenodd"
-            fill="#010101"
-            d="M283.465 97.986H0V0h283.465v97.986z"
-          />
-          <path
-            fill-rule="evenodd"
-            clip-rule="evenodd"
             fill="#e8792b"
             d="M270.062 75.08V60.242h-17.04v10.079c0 2.604-2.67 5.02-5.075 5.02h-20.529c-4.983 0-5.43-4.23-5.43-8.298v-37.93c0-2.668 1.938-4.863 4.88-4.863h20.995c2.684 0 5.158 1.492 5.158 4.482V38.86h17.04V27.63c0-7.867-4.26-15.923-13.039-15.923H221.19c-7.309 0-15.604 4.235-15.604 12.652v50.387c0 6.508 4.883 13.068 12.42 13.068h38.47c6.606 0 13.587-5.803 13.587-12.734zM190.488 5.562H6.617L6.585 91.91h183.91l-.007-86.348z"
           />
@@ -227,10 +221,16 @@
               <button
                 class="gbs-button gbs-button__control-action gbs-button__secondary"
                 onclick="savePreset()"
-                active
-              >
+                >
                 <div class="gbs-icon">fiber_manual_record</div>
                 <div>save preset</div>
+              </button>
+              <button
+                class="gbs-button gbs-button__control-action"
+                onclick="deletePreset()"
+              >
+                <div class="gbs-icon">delete_outline</div>
+                <div>delete preset</div>
               </button>
             </div>
           </fieldset>
@@ -283,40 +283,20 @@
               <div class="gbs-icon">control_camera</div>
               <div>Picture Control</div>
             </legend>
-            <div class="gbs-flex">
-              <button
-                class="gbs-button gbs-button__control gbs-icon gbs-button__secondary"
-                gbs-control-key="left"
-              >
-                keyboard_arrow_left
-              </button>
-              <button
-                class="gbs-button gbs-button__control gbs-icon gbs-button__secondary"
-                gbs-control-key="up"
-              >
-                keyboard_arrow_up
-              </button>
-              <button
-                class="gbs-button gbs-button__control gbs-icon gbs-button__secondary"
-                gbs-control-key="right"
-              >
-                keyboard_arrow_right
-              </button>
-            </div>
-            <div class="gbs-flex gbs-margin__bottom--16">
-              <button class="gbs-button gbs-button__control gbs-icon" disabled>
-                south_west
-              </button>
-              <button
-                class="gbs-button gbs-button__control gbs-icon gbs-button__secondary"
-                gbs-control-key="down"
-              >
-                keyboard_arrow_down
-              </button>
-              <button class="gbs-button gbs-button__control gbs-icon" disabled>
-                south_east
-              </button>
-            </div>
+              <div class="gbs-dpad">
+                <button class="gbs-button gbs-dpad__left" gbs-control-key="left" aria-label="left">
+                  <svg class="gbs-dpad__arrow" viewBox="0 0 24 24"><path d="M20 12H4M10 6l-6 6 6 6" /></svg>
+                </button>
+                <button class="gbs-button gbs-dpad__right" gbs-control-key="right">
+                  <svg class="gbs-dpad__arrow" viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6" /></svg>
+                </button>
+                <button class="gbs-button gbs-dpad__up" gbs-control-key="up" aria-label="up">
+                  <svg class="gbs-dpad__arrow" viewBox="0 0 24 24"><path d="M12 20V4M6 10l6-6 6 6" /></svg>
+                </button>
+                <button class="gbs-button gbs-dpad__down" gbs-control-key="down" aria-label="down">
+                  <svg class="gbs-dpad__arrow" viewBox="0 0 24 24"><path d="M12 4v16M6 14l6 6 6-6" /></svg>
+                </button>
+              </div>
             <div class="gbs-flex">
               <button
                 class="gbs-button gbs-button__control"
@@ -347,142 +327,51 @@
               <div class="gbs-icon">control_camera</div>
               <div>Picture Control</div>
             </legend>
-            <div class="gbs-flex">
-              <button
-                gbs-message="7"
-                gbs-message-type="action"
-                gbs-click="repeat"
-                class="gbs-button gbs-button__control gbs-icon gbs-button__secondary"
-              >
-                keyboard_arrow_left
-              </button>
-              <button
-                gbs-message="*"
-                gbs-message-type="action"
-                gbs-click="repeat"
-                class="gbs-button gbs-button__control gbs-icon gbs-button__secondary"
-              >
-                keyboard_arrow_up
-              </button>
-              <button
-                gbs-message="6"
-                gbs-message-type="action"
-                gbs-click="repeat"
-                class="gbs-button gbs-button__control gbs-icon gbs-button__secondary"
-              >
-                keyboard_arrow_right
-              </button>
-            </div>
-            <div class="gbs-flex gbs-margin__bottom--16">
-              <button class="gbs-button gbs-button__control" active>
-                <div class="gbs-icon">open_with</div>
-                <div>move</div>
-              </button>
-              <button
-                gbs-message="/"
-                gbs-message-type="action"
-                gbs-click="repeat"
-                class="gbs-button gbs-button__control gbs-icon gbs-button__secondary"
-              >
-                keyboard_arrow_down
-              </button>
-              <button class="gbs-button gbs-button__control gbs-icon" disabled>
-                south_east
-              </button>
-            </div>
-
-            <div class="gbs-flex">
-              <button
-                gbs-message="h"
-                gbs-message-type="action"
-                gbs-click="repeat"
-                class="gbs-button gbs-button__control gbs-icon gbs-button__secondary"
-              >
-                keyboard_arrow_left
-              </button>
-              <button
-                gbs-message="4"
-                gbs-message-type="action"
-                gbs-click="repeat"
-                class="gbs-button gbs-button__control gbs-icon gbs-button__secondary"
-              >
-                keyboard_arrow_up
-              </button>
-              <button
-                gbs-message="z"
-                gbs-message-type="action"
-                gbs-click="repeat"
-                class="gbs-button gbs-button__control gbs-icon gbs-button__secondary"
-              >
-                keyboard_arrow_right
-              </button>
-            </div>
-
-            <div class="gbs-flex gbs-margin__bottom--16">
-              <button class="gbs-button gbs-button__control" active>
-                <div class="gbs-icon">zoom_out_map</div>
-                <div>scale</div>
-              </button>
-              <button
-                gbs-message="5"
-                gbs-message-type="action"
-                gbs-click="repeat"
-                class="gbs-button gbs-button__control gbs-icon gbs-button__secondary"
-              >
-                keyboard_arrow_down
-              </button>
-              <button class="gbs-button gbs-button__control gbs-icon" disabled>
-                south_east
-              </button>
-            </div>
-            <div class="gbs-flex">
-              <button
-                gbs-message="B"
-                gbs-message-type="user"
-                gbs-click="repeat"
-                class="gbs-button gbs-button__control gbs-icon gbs-button__secondary"
-              >
-                keyboard_arrow_left
-              </button>
-              <button
-                gbs-message="C"
-                gbs-message-type="user"
-                gbs-click="repeat"
-                class="gbs-button gbs-button__control gbs-icon gbs-button__secondary"
-              >
-                keyboard_arrow_up
-              </button>
-              <button
-                gbs-message="A"
-                gbs-message-type="user"
-                gbs-click="repeat"
-                class="gbs-button gbs-button__control gbs-icon gbs-button__secondary"
-              >
-                keyboard_arrow_right
-              </button>
-            </div>
-
-            <div class="gbs-flex gbs-margin__bottom--16">
-              <button
-                class="gbs-button gbs-button__control"
-                gbs-control-target="borders"
-                active
-              >
-                <div class="gbs-icon">crop_free</div>
-                <div>borders</div>
-              </button>
-              <button
-                gbs-message="D"
-                gbs-message-type="user"
-                gbs-click="repeat"
-                class="gbs-button gbs-button__control gbs-icon gbs-button__secondary"
-              >
-                keyboard_arrow_down
-              </button>
-              <button class="gbs-button gbs-button__control gbs-icon" disabled>
-                south_east
-              </button>
-            </div>
+              <div class="gbs-dpad">
+                <div class="gbs-dpad__label">Position</div>
+                <button class="gbs-button gbs-dpad__left" gbs-message="7" gbs-message-type="action" gbs-click="repeat" aria-label="left">
+                  <svg class="gbs-dpad__arrow" viewBox="0 0 24 24"><path d="M20 12H4M10 6l-6 6 6 6" /></svg>
+                </button>
+                <button class="gbs-button gbs-dpad__right" gbs-message="6" gbs-message-type="action" gbs-click="repeat">
+                  <svg class="gbs-dpad__arrow" viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6" /></svg>
+                </button>
+                <button class="gbs-button gbs-dpad__up" gbs-message="*" gbs-message-type="action" gbs-click="repeat" aria-label="up">
+                  <svg class="gbs-dpad__arrow" viewBox="0 0 24 24"><path d="M12 20V4M6 10l6-6 6 6" /></svg>
+                </button>
+                <button class="gbs-button gbs-dpad__down" gbs-message="/" gbs-message-type="action" gbs-click="repeat" aria-label="down">
+                  <svg class="gbs-dpad__arrow" viewBox="0 0 24 24"><path d="M12 4v16M6 14l6 6 6-6" /></svg>
+                </button>
+              </div>
+              <div class="gbs-dpad">
+                <div class="gbs-dpad__label">Scale</div>
+                <button class="gbs-button gbs-dpad__left" gbs-message="h" gbs-message-type="action" gbs-click="repeat" aria-label="left">
+                  <svg class="gbs-dpad__arrow" viewBox="0 0 24 24"><path d="M20 12H4M10 6l-6 6 6 6" /></svg>
+                </button>
+                <button class="gbs-button gbs-dpad__right" gbs-message="z" gbs-message-type="action" gbs-click="repeat">
+                  <svg class="gbs-dpad__arrow" viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6" /></svg>
+                </button>
+                <button class="gbs-button gbs-dpad__up" gbs-message="4" gbs-message-type="action" gbs-click="repeat" aria-label="up">
+                  <svg class="gbs-dpad__arrow" viewBox="0 0 24 24"><path d="M12 20V4M6 10l6-6 6 6" /></svg>
+                </button>
+                <button class="gbs-button gbs-dpad__down" gbs-message="5" gbs-message-type="action" gbs-click="repeat" aria-label="down">
+                  <svg class="gbs-dpad__arrow" viewBox="0 0 24 24"><path d="M12 4v16M6 14l6 6 6-6" /></svg>
+                </button>
+              </div>
+              <div class="gbs-dpad">
+                <div class="gbs-dpad__label">Borders</div>
+                <button class="gbs-button gbs-dpad__left" gbs-message="B" gbs-message-type="user" gbs-click="repeat" aria-label="left">
+                  <svg class="gbs-dpad__arrow" viewBox="0 0 24 24"><path d="M20 12H4M10 6l-6 6 6 6" /></svg>
+                </button>
+                <button class="gbs-button gbs-dpad__right" gbs-message="A" gbs-message-type="user" gbs-click="repeat">
+                  <svg class="gbs-dpad__arrow" viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6" /></svg>
+                </button>
+                <button class="gbs-button gbs-dpad__up" gbs-message="C" gbs-message-type="user" gbs-click="repeat" aria-label="up">
+                  <svg class="gbs-dpad__arrow" viewBox="0 0 24 24"><path d="M12 20V4M6 10l6-6 6 6" /></svg>
+                </button>
+                <button class="gbs-button gbs-dpad__down" gbs-message="D" gbs-message-type="user" gbs-click="repeat" aria-label="down">
+                  <svg class="gbs-dpad__arrow" viewBox="0 0 24 24"><path d="M12 4v16M6 14l6 6 6-6" /></svg>
+                </button>
+              </div>
           </fieldset>
 
           <!-- <fieldset class="gbs-fieldset controls-desktop">
@@ -739,7 +628,7 @@
                   gbs-message="Z"
                   gbs-message-type="action"
                   gbs-click="normal"
-                  class="gbs-icon"
+                  class="gbs-icon gbs-rocker"
                   gbs-toggle-switch="matched"
                 >
                   toggle_off
@@ -759,7 +648,7 @@
                   gbs-message="v"
                   gbs-message-type="user"
                   gbs-click="normal"
-                  class="gbs-icon"
+                  class="gbs-icon gbs-rocker"
                   gbs-toggle-switch="fullHeight"
                 >
                   toggle_off
@@ -781,7 +670,7 @@
                   gbs-message="x"
                   gbs-message-type="user"
                   gbs-click="normal"
-                  class="gbs-icon"
+                  class="gbs-icon gbs-rocker"
                   gbs-toggle-switch="preferScalingRgbhv"
                 >
                   toggle_off
@@ -800,7 +689,7 @@
                   gbs-message="L"
                   gbs-message-type="action"
                   gbs-click="normal"
-                  class="gbs-icon"
+                  class="gbs-icon gbs-rocker"
                   gbs-toggle-switch="wantOutputComponent"
                 >
                   toggle_off
@@ -820,7 +709,7 @@
                   gbs-message="0"
                   gbs-message-type="user"
                   gbs-click="normal"
-                  class="gbs-icon"
+                  class="gbs-icon gbs-rocker"
                   gbs-toggle-switch="palForce60"
                 >
                   toggle_off
@@ -840,7 +729,7 @@
                   gbs-message="X"
                   gbs-message-type="user"
                   gbs-click="normal"
-                  class="gbs-icon"
+                  class="gbs-icon gbs-rocker"
                   gbs-toggle-switch="disableExternalClockGenerator"
                 >
                   toggle_off
@@ -848,17 +737,17 @@
               </tr>
               <tr>
                 <td>
-                  Turn LED off while playing
+                  Status LED sleep
                   <!-- prettier-ignore -->
                   <ul class="gbs-help">
-                    <li>The LED turns off after 5 seconds of stable signal.</li>
+                    <li>Turns the blue LED off after 5 seconds of stable signal.</li>
                   </ul>
                 </td>
                 <td
                   gbs-message="k"
                   gbs-message-type="user"
                   gbs-click="normal"
-                  class="gbs-icon"
+                  class="gbs-icon gbs-rocker"
                   gbs-toggle-switch="ledAutoOff"
                 >
                   toggle_off
@@ -877,7 +766,7 @@
                   gbs-message="w"
                   gbs-message-type="user"
                   gbs-click="normal"
-                  class="gbs-icon"
+                  class="gbs-icon gbs-rocker"
                   gbs-toggle-switch="enableCalibrationADC"
                 >
                   toggle_off
@@ -896,7 +785,7 @@
               <tr>
                 <td class="gbs-padding__left-16">FrameTime Lock</td>
                 <td
-                  class="gbs-icon"
+                  class="gbs-icon gbs-rocker"
                   gbs-message="5"
                   gbs-message-type="user"
                   gbs-click="normal"
@@ -935,7 +824,7 @@
                   gbs-message="r"
                   gbs-message-type="user"
                   gbs-click="normal"
-                  class="gbs-icon"
+                  class="gbs-icon gbs-rocker"
                   gbs-toggle-switch="bob"
                 >
                   toggle_off
@@ -947,7 +836,7 @@
                   gbs-message="q"
                   gbs-message-type="user"
                   gbs-click="normal"
-                  class="gbs-icon"
+                  class="gbs-icon gbs-rocker"
                   gbs-toggle-switch="motionAdaptive"
                 >
                   toggle_off
@@ -961,7 +850,7 @@
                     <li>Enables the developer menu which contains various debugging tools</li>
                   </ul>
                 </td>
-                <td class="gbs-icon">toggle_off</td>
+                <td class="gbs-icon gbs-rocker">toggle_off</td>
               </tr>
               <tr gbs-slot-custom-filters>
                 <td>
@@ -972,7 +861,7 @@
                     <li>When disabled, saved slots maintain current filter settings.</li>
                   </ul>
                 </td>
-                <td class="gbs-icon">toggle_off</td>
+                <td class="gbs-icon gbs-rocker">toggle_off</td>
               </tr>
             </table>
           </fieldset>
@@ -980,7 +869,7 @@
 
         <section name="developer" hidden>
           <fieldset class="gbs-fieldset">
-            <legend class="gbs-fieldset__legend">
+            <legend class="gbs-fieldset__legend gbs-fieldset__legend--help">
               <div class="gbs-icon">input</div>
               <div>Developer</div>
             </legend>
@@ -990,6 +879,9 @@
                 <div>Toggle Console</div>
               </button>
             </div>
+            <ul class="gbs-help">
+              <li>Toggle Console: shows or hides the log output.</li>
+            </ul>
             <div class="gbs-flex gbs-margin__bottom--16">
               <button
                 gbs-message="-"
@@ -1028,6 +920,10 @@
                 <div>HS Right</div>
               </button>
             </div>
+            <ul class="gbs-help">
+              <li>MEM Left / Right: shifts the picture horizontally within the frame.</li>
+              <li>HS Left / Right: moves the output horizontal sync pulse.</li>
+            </ul>
             <div class="gbs-flex">
               <button
                 gbs-message="e"
@@ -1057,6 +953,11 @@
                 <div>Get Video Timings</div>
               </button>
             </div>
+            <ul class="gbs-help">
+              <li>List Options: prints stored files and settings to the console.</li>
+              <li>Print Info: starts or stops the live status printout.</li>
+              <li>Get Video Timings: prints the current output timings.</li>
+            </ul>
 
             <div class="gbs-flex">
               <button
@@ -1069,6 +970,9 @@
                 <div>Freeze Capture</div>
               </button>
             </div>
+            <ul class="gbs-help">
+              <li>Freeze Capture: freezes or unfreezes the picture.</li>
+            </ul>
 
             <div class="gbs-flex">
               <button
@@ -1090,6 +994,10 @@
                 <div>Cycle SDRAM</div>
               </button>
             </div>
+            <ul class="gbs-help">
+              <li>ADC Filter: turns the input low-pass filter on or off.</li>
+              <li>Cycle SDRAM: steps through memory clock speeds.</li>
+            </ul>
             <div class="gbs-flex">
               <button
                 gbs-message="D"
@@ -1101,6 +1009,9 @@
                 <div>Debug View</div>
               </button>
             </div>
+            <ul class="gbs-help">
+              <li>Debug View: boosts brightness and sharpness to reveal noise and edges.</li>
+            </ul>
             <div class="gbs-flex">
               <button
                 gbs-message="a"
@@ -1130,6 +1041,10 @@
                 <div>Resync HTotal</div>
               </button>
             </div>
+            <ul class="gbs-help">
+              <li>HTotal++ / --: lengthens or shortens each output line by one step.</li>
+              <li>Resync HTotal: recalculates the line length to match the source.</li>
+            </ul>
             <div class="gbs-flex">
               <button
                 gbs-message="n"
@@ -1150,6 +1065,10 @@
                 <div>Invert Sync</div>
               </button>
             </div>
+            <ul class="gbs-help">
+              <li>PLL divider++: raises the number of samples taken per input line.</li>
+              <li>Invert Sync: flips the output sync polarity.</li>
+            </ul>
             <div class="gbs-flex">
               <button
                 gbs-message="m"
@@ -1171,6 +1090,10 @@
                 <div>SyncProcessor</div>
               </button>
             </div>
+            <ul class="gbs-help">
+              <li>SyncWatcher: turns automatic signal monitoring on or off.</li>
+              <li>SyncProcessor: resets the sync processor.</li>
+            </ul>
             <div class="gbs-flex">
               <button
                 gbs-message="o"
@@ -1201,6 +1124,11 @@
                 <div>IF Auto Offset</div>
               </button>
             </div>
+            <ul class="gbs-help">
+              <li>Oversampling: cycles input oversampling: 1x, 2x, 4x.</li>
+              <li>60/50Hz HDMI: snaps the output to a whole-number frame rate.</li>
+              <li>IF Auto Offset: turns automatic input offset on or off.</li>
+            </ul>
             <div class="gbs-flex">
               <button
                 gbs-message="z"
@@ -1222,6 +1150,10 @@
                 <div>Reset Chip</div>
               </button>
             </div>
+            <ul class="gbs-help">
+              <li>SOG Level--: lowers the sync-on-green detection level.</li>
+              <li>Reset Chip: resets the video chip's processing and memory.</li>
+            </ul>
           </fieldset>
         </section>
 
@@ -1402,10 +1334,10 @@
               <div class="gbs-icon">code</div>
               <div>Output</div>
             </legend>
-            <div class="gbs-flex gbs-margin__bottom--16" gbs-output-clear>
-              <button class="gbs-button gbs-icon">delete_outline</button>
-            </div>
-            <div class="gbs-flex">
+            <div class="gbs-output__wrap">
+              <button class="gbs-button gbs-output__clear" gbs-output-clear>
+                Clear
+              </button>
               <textarea
                 id="outputTextArea"
                 class="gbs-output__textarea"
@@ -1414,7 +1346,7 @@
           </fieldset>
         </div>
       </div>
-      <div class="gbs-loader"><img /></div>
+      <div class="gbs-loader"></div>
     </div>
     <div class="gbs-wifi-warning" id="websocketWarning">
       <strong>Controller connection lost</strong>

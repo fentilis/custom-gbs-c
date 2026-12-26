@@ -8,8 +8,10 @@
   --color-primary-rgba: 232, 121, 43;
   --color-primary: #e8792b;
   --color-scorpion: #808080;
-  --color-secondary-rgba: 214, 165, 92;
-  --color-secondary: #d6a55c;
+  --color-secondary-rgba: 232, 121, 43;
+  --color-secondary: #e8792b;
+  --color-text: #e6ded8;
+  --color-text-muted: #9a8d84;
   --color-silver-chalice: #aaa;
   --color-warning: red;
   --color-white: white;
@@ -118,7 +120,7 @@ body {
   appearance: none;
   background-color: var(--color-mine-shaft-light);
   border-radius: 4px;
-  border: 1px dashed rgba(var(--color-primary-rgba), 0.2);
+  border: 1px solid transparent;
   color: rgba(var(--color-primary-rgba), 0.6);
   cursor: pointer;
   flex-grow: 1;
@@ -150,7 +152,7 @@ body {
 }
 
 .gbs-button__secondary {
-  border: 1px dashed rgba(var(--color-secondary-rgba), 0.3);
+  border: 1px solid transparent;
   color: rgba(var(--color-secondary-rgba), 0.7);
 }
 
@@ -690,56 +692,27 @@ body,
   background-color: var(--color-black);
 }
 
-body {
-  position: relative;
-}
-
-body::before,
-body::after {
-  animation: gbs-twinkle 4s ease-in-out infinite alternate;
-  background-size: 300px 300px;
-  content: "";
+.gbs-stars {
   inset: 0;
+  overflow: hidden;
   pointer-events: none;
   position: fixed;
   z-index: -1;
 }
 
-body::before {
-  background-image: radial-gradient(1px 1px at 165px 77px, #fff 50%, transparent 100%),
-    radial-gradient(1px 1px at 202px 24px, #fff 50%, transparent 100%),
-    radial-gradient(1px 1px at 37px 274px, #fff 50%, transparent 100%),
-    radial-gradient(1px 1px at 48px 187px, #fff 50%, transparent 100%),
-    radial-gradient(1px 1px at 298px 29px, #fff 50%, transparent 100%),
-    radial-gradient(1px 1px at 259px 109px, #fff 50%, transparent 100%),
-    radial-gradient(1px 1px at 19px 44px, #fff 50%, transparent 100%),
-    radial-gradient(1px 1px at 222px 214px, #fff 50%, transparent 100%),
-    radial-gradient(1px 1px at 35px 123px, #fff 50%, transparent 100%),
-    radial-gradient(1px 1px at 46px 282px, #fff 50%, transparent 100%),
-    radial-gradient(1px 1px at 217px 30px, #fff 50%, transparent 100%),
-    radial-gradient(1px 1px at 289px 63px, #fff 50%, transparent 100%),
-    radial-gradient(1px 1px at 114px 298px, #fff 50%, transparent 100%),
-    radial-gradient(1px 1px at 31px 295px, #fff 50%, transparent 100%);
-}
-
-body::after {
-  animation-delay: -2s;
-  animation-duration: 6s;
-  background-image: radial-gradient(1.5px 1.5px at 299px 203px, #fff 50%, transparent 100%),
-    radial-gradient(1.5px 1.5px at 25px 113px, #fff 50%, transparent 100%),
-    radial-gradient(1.5px 1.5px at 23px 285px, #fff 50%, transparent 100%),
-    radial-gradient(1.5px 1.5px at 68px 148px, #fff 50%, transparent 100%),
-    radial-gradient(1.5px 1.5px at 214px 73px, #fff 50%, transparent 100%),
-    radial-gradient(1.5px 1.5px at 276px 60px, #fff 50%, transparent 100%),
-    radial-gradient(1.5px 1.5px at 292px 157px, #fff 50%, transparent 100%);
+.gbs-stars i {
+  animation: gbs-twinkle ease-in-out infinite alternate;
+  background: #fff;
+  border-radius: 50%;
+  position: absolute;
 }
 
 @keyframes gbs-twinkle {
   from {
-    opacity: 0.2;
+    opacity: 0.08;
   }
   to {
-    opacity: 0.9;
+    opacity: var(--peak);
   }
 }
 
@@ -782,4 +755,228 @@ body::after {
     left: 8px;
     top: auto;
   }
+}
+
+/* one button style: orange text on dark, solid orange when selected */
+.gbs-button,
+.gbs-button__secondary,
+.gbs-menu .gbs-button {
+  color: var(--color-primary);
+}
+
+.gbs-button[active],
+.gbs-button__secondary[active] {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+  box-shadow: none;
+  color: var(--color-black);
+}
+
+.gbs-button__slot::before,
+.gbs-button__slot[active]::before {
+  color: var(--color-primary);
+}
+
+.gbs-button__slot[active] {
+  background-color: var(--color-mine-shaft-light);
+  box-shadow: inset 4px 0 0 var(--color-primary);
+}
+
+.gbs-button__slot::after {
+  color: var(--color-primary);
+}
+
+@media (min-width: 415px) {
+  .gbs-button:hover,
+  .gbs-button__secondary:hover {
+    background-color: var(--color-mine-shaft-light);
+    border-color: var(--color-primary);
+    box-shadow: none;
+    color: var(--color-primary);
+    transform: none;
+  }
+
+  .gbs-button[active]:hover {
+    background-color: var(--color-primary);
+    color: var(--color-black);
+  }
+
+  .gbs-button__slot[active]:hover {
+    background-color: var(--color-mine-shaft-light);
+  }
+}
+
+/* settings: orange = heading, white = setting, grey = explanation */
+.gbs-preferences td,
+.gbs-preferences tr[active] td {
+  color: var(--color-primary);
+}
+
+.gbs-preferences tr td.gbs-preferences__child,
+.gbs-preferences tr[active] td.gbs-preferences__child {
+  color: var(--color-primary);
+  font-size: 13px;
+  letter-spacing: 1px;
+  padding-top: 14px;
+  text-transform: uppercase;
+}
+
+.gbs-help {
+  color: var(--color-text-muted);
+}
+
+/* switches */
+.gbs-preferences td.gbs-rocker {
+  font-size: 0;
+  text-align: right;
+  width: 52px;
+}
+
+.gbs-rocker::before {
+  background: linear-gradient(var(--color-primary), var(--color-primary))
+    no-repeat 3px center / 12px 12px;
+  border: 1px solid rgba(var(--color-primary-rgba), 0.5);
+  border-radius: 4px;
+  box-sizing: border-box;
+  content: "";
+  display: inline-block;
+  height: 20px;
+  vertical-align: middle;
+  width: 40px;
+}
+
+tr[active] .gbs-rocker::before {
+  background: linear-gradient(var(--color-black), var(--color-black))
+      no-repeat right 3px center / 12px 12px,
+    var(--color-primary);
+}
+
+/* picture control: left, right, gap, up, down */
+.gbs-dpad {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 6px 0 16px;
+}
+
+.gbs-dpad .gbs-button {
+  border-radius: 8px;
+  flex: 1 1 0;
+  font-size: 24px;
+  height: 64px;
+  margin: 0;
+  text-align: center;
+}
+
+.gbs-dpad__label {
+  box-sizing: border-box;
+  margin-bottom: 5px;
+  padding-left: 8px;
+  text-align: left;
+  width: 100%;
+}
+
+/* console */
+.gbs-output__wrap {
+  display: flex;
+  position: relative;
+}
+
+.gbs-output__clear {
+  flex-grow: 0;
+  position: absolute;
+  right: 24px;
+  top: 8px;
+}
+
+.gbs-loader__logo {
+  border-radius: 8px;
+  width: min(70vw, 340px);
+}
+
+/* console matches the main window */
+.gbs-output,
+.gbs-output__textarea {
+  background-color: var(--color-mine-shaft);
+}
+
+.gbs-fieldset-output {
+  border-color: transparent;
+}
+
+.gbs-output__textarea {
+  border: 1px solid rgba(var(--color-primary-rgba), 0.2);
+  border-radius: 4px;
+}
+
+@media (min-width: 415px) {
+  .gbs-output-hide .gbs-container {
+    border-radius: 6px;
+    box-shadow: none;
+  }
+}
+
+/* desktop: leave room around the window so the stars show */
+@media (min-width: 900px) {
+  body:not(.gbs-output-hide) .gbs-container {
+    border-radius: 6px 0 0 6px;
+    height: calc(100vh - 64px);
+    margin: 32px 0 0 48px;
+  }
+
+  body:not(.gbs-output-hide) .gbs-output {
+    border-left: 1px solid rgba(var(--color-primary-rgba), 0.2);
+    border-radius: 0 6px 6px 0;
+    box-sizing: border-box;
+    height: calc(100vh - 64px);
+    left: 462px;
+    overflow: hidden;
+    top: 32px;
+    width: calc(100vw - 510px);
+  }
+
+  body:not(.gbs-output-hide) .gbs-fieldset-output {
+    height: calc(100% - 16px);
+  }
+
+  body:not(.gbs-output-hide) .gbs-output__textarea {
+    height: calc(100vh - 140px);
+  }
+
+  .gbs-wifi-warning {
+    right: 64px;
+    top: 40px;
+  }
+}
+
+/* gap before the settings that are not part of deinterlacing */
+.gbs-preferences tr[gbs-dev-switch] td {
+  padding-top: 28px;
+}
+
+.gbs-output__textarea {
+  background-color: var(--color-black);
+}
+
+/* keep the loading screen above the console */
+.gbs-loader {
+  z-index: 20;
+}
+
+.gbs-dpad .gbs-button {
+  align-items: center;
+  display: flex;
+  justify-content: center;
+  padding: 0;
+}
+
+.gbs-dpad__arrow {
+  fill: none;
+  height: 24px;
+  pointer-events: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+  width: 24px;
 }
