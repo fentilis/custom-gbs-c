@@ -1,15 +1,15 @@
 /** variables */
 :root {
   --color-black: black;
-  --color-cod-gray-light: #1c1512;
-  --color-cod-gray: #120d0b;
-  --color-mine-shaft-light: #2b201a;
-  --color-mine-shaft: #1a1310;
+  --color-cod-gray-light: #100e0d;
+  --color-cod-gray: #070606;
+  --color-mine-shaft-light: #161312;
+  --color-mine-shaft: #0a0908;
   --color-primary-rgba: 232, 121, 43;
   --color-primary: #e8792b;
   --color-scorpion: #808080;
-  --color-secondary-rgba: 232, 121, 43;
-  --color-secondary: #e8792b;
+  --color-secondary-rgba: var(--color-primary-rgba);
+  --color-secondary: var(--color-primary);
   --color-text: #e6ded8;
   --color-text-muted: #9a8d84;
   --color-silver-chalice: #aaa;
@@ -255,7 +255,6 @@ body {
 /* menu */
 .gbs-menu {
   background-color: var(--color-cod-gray-light);
-  border-top: 1px solid #3a2a20;
   bottom: 0;
   box-sizing: border-box;
   color: var(--color-primary);
@@ -627,7 +626,6 @@ section[name="alert"] {
   }
 
   .gbs-menu {
-    border-bottom: 1px solid rgba(var(--color-primary-rgba), 0.4);
     bottom: initial;
     padding-left: 8px;
     padding-right: 8px;
@@ -832,23 +830,46 @@ body,
   width: 52px;
 }
 
+.gbs-preferences td.gbs-rocker {
+  position: relative;
+}
+
+/* track */
 .gbs-rocker::before {
-  background: linear-gradient(var(--color-primary), var(--color-primary))
-    no-repeat 3px center / 12px 12px;
-  border: 1px solid rgba(var(--color-primary-rgba), 0.5);
-  border-radius: 4px;
+  background-color: var(--color-mine-shaft-light);
+  border: 1px solid rgba(var(--color-primary-rgba), 0.45);
+  border-radius: 10px;
   box-sizing: border-box;
   content: "";
-  display: inline-block;
+  display: block;
   height: 20px;
-  vertical-align: middle;
-  width: 40px;
+  margin-left: auto;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+  width: 36px;
+}
+
+/* knob: a real circle, so its edge stays smooth */
+.gbs-rocker::after {
+  background-color: var(--color-primary);
+  border-radius: 50%;
+  content: "";
+  height: 14px;
+  margin-top: -7px;
+  position: absolute;
+  right: 20px;
+  top: 50%;
+  transition: transform 0.2s ease, background-color 0.2s ease;
+  width: 14px;
 }
 
 tr[active] .gbs-rocker::before {
-  background: linear-gradient(var(--color-black), var(--color-black))
-      no-repeat right 3px center / 12px 12px,
-    var(--color-primary);
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+tr[active] .gbs-rocker::after {
+  background-color: var(--color-black);
+  transform: translateX(16px);
 }
 
 /* picture control: left, right, gap, up, down */
@@ -979,4 +1000,90 @@ tr[active] .gbs-rocker::before {
   stroke-linejoin: round;
   stroke-width: 1.8;
   width: 24px;
+}
+
+/* signal and system info */
+.gbs-info dl {
+  display: grid;
+  gap: 4px 12px;
+  grid-template-columns: auto 1fr;
+  margin: 0;
+}
+
+.gbs-info dt {
+  color: var(--color-primary);
+}
+
+.gbs-info dd {
+  color: var(--color-primary);
+  margin: 0;
+  text-align: right;
+}
+
+.gbs-select {
+  appearance: none;
+  -webkit-appearance: none;
+  background: var(--color-mine-shaft-light);
+  border: 1px solid rgba(var(--color-primary-rgba), 0.45);
+  border-radius: 10px;
+  color: var(--color-primary);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 11px;
+  height: 20px;
+  padding: 0;
+  text-align: center;
+  text-align-last: center;
+  display: block;
+  margin-left: auto;
+  width: 36px;
+}
+
+.gbs-chip,
+.gbs-ota {
+  fill: none;
+  height: 24px;
+  pointer-events: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+  vertical-align: middle;
+  width: 24px;
+}
+
+.gbs-button__menu .gbs-chip {
+  display: block;
+  margin: 0 auto;
+}
+
+.gbs-ota {
+  height: 24px;
+  width: 24px;
+}
+
+.gbs-preferences tr[gbs-lock-row][disabled] {
+  opacity: 0.45;
+}
+
+.gbs-preferences td:last-child:not(.gbs-preferences__child) {
+  width: 52px;
+}
+
+.gbs-wrench {
+  fill: currentColor;
+  height: 22px;
+  pointer-events: none;
+  vertical-align: middle;
+  width: 22px;
+}
+
+.gbs-button__menu .gbs-wrench {
+  display: block;
+  margin: 0 auto;
+}
+
+/* that row has extra space above it, so the knob moves down with the track */
+.gbs-preferences tr[gbs-dev-switch] td.gbs-rocker::after {
+  top: calc(50% + 13.5px);
 }

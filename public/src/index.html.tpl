@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <title>GBS-Control</title>
+    <title>GBSC</title>
     <link rel="manifest" href="${manifest}" />
     <style>
       ${styles}
@@ -28,7 +28,7 @@
           <path
             fill-rule="evenodd"
             clip-rule="evenodd"
-            fill="#e8792b"
+            style="fill: var(--color-primary)"
             d="M270.062 75.08V60.242h-17.04v10.079c0 2.604-2.67 5.02-5.075 5.02h-20.529c-4.983 0-5.43-4.23-5.43-8.298v-37.93c0-2.668 1.938-4.863 4.88-4.863h20.995c2.684 0 5.158 1.492 5.158 4.482V38.86h17.04V27.63c0-7.867-4.26-15.923-13.039-15.923H221.19c-7.309 0-15.604 4.235-15.604 12.652v50.387c0 6.508 4.883 13.068 12.42 13.068h38.47c6.606 0 13.587-5.803 13.587-12.734zM190.488 5.562H6.617L6.585 91.91h183.91l-.007-86.348z"
           />
           <text
@@ -94,30 +94,55 @@
           class="gbs-button gbs-button__menu gbs-icon"
           hidden
         >
-          developer_mode
+          <svg class="gbs-wrench" viewBox="0 0 24 24">
+            <path d="M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.400-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.100.9 10.1 2.9 12.1c1.900 1.9 4.600 2.400 6.900 1.500l9.100 9.100c.4.400 1 .4 1.4 0l2.300-2.300c.5-.4.5-1.1.1-1.4z" />
+          </svg>
         </button>
         <button
           gbs-section="system"
           class="gbs-button gbs-button__menu gbs-icon"
         >
-          bolt
+          <svg class="gbs-chip" viewBox="0 0 24 24">
+            <path d="M6 6h12v12H6zM10 10h4v4h-4zM9 6V2.5M12 6V2.5M15 6V2.5M9 21.500V18M12 21.5V18M15 21.5V18M6 9H2.5M6 12H2.5M6 15H2.5M21.5 9H18M21.5 12H18M21.5 15H18" />
+          </svg>
         </button>
       </div>
       <div class="gbs-scroll">
         <section name="presets">
+          <fieldset class="gbs-fieldset gbs-info">
+            <legend class="gbs-fieldset__legend gbs-fieldset__legend--help">
+              <div class="gbs-icon">tv</div>
+              <div>Signal</div>
+            </legend>
+            <!-- prettier-ignore -->
+            <ul class="gbs-help">
+              <li>Check Input shows what your console sends (PS2 with component cables: Component).</li>
+              <li>Pick an Output your monitor handles well. 1280x1024 suits 50 Hz (PAL), 1280x960 suits 60 Hz (NTSC).</li>
+              <li>"Out of range" or a blank screen with a PAL source: turn on Force PAL 50Hz to 60Hz (Settings tab).</li>
+              <li>Wrong position or size: use Picture Control.</li>
+              <li>Too dark or washed out: set ADC Gain first, then Picture Color (Filters tab).</li>
+              <li>Once it looks right, save it to a preset slot.</li>
+            </ul>
+            <dl>
+              <dt>Input</dt><dd gbs-info="input">-</dd>
+              <dt>Output</dt><dd gbs-info="output">-</dd>
+            </dl>
+          </fieldset>
           <fieldset class="gbs-fieldset" style="padding: 8px 2px">
             <legend class="gbs-fieldset__legend gbs-fieldset__legend--help">
               <div class="gbs-icon">aspect_ratio</div>
-              <div>Resolution</div>
+              <div>Output</div>
             </legend>
             <!-- prettier-ignore -->
             <ul class="gbs-help">
               <li>Choose an output resolution from these presets.</li>
               <li>Your selection will also be used for startup. 1280x960 is recommended for NTSC sources, 1280x1024 for PAL.
               </li>
-              <li>Use the "Matched Presets" option to switch between the two automatically (Preferences tab)
+              <li>Use the "Matched Presets" option to switch between the two automatically (Settings tab)
               </li>
               <li>Selecting a resolution also makes it the new startup preset.</li>
+              <li>15KHz: scales the picture down to a 15 kHz signal for CRT TVs and arcade monitors. Most PC monitors cannot display it.</li>
+              <li>Pass Through: sends the console's signal out without scaling. Your display must accept that signal as it is.</li>
             </ul>
             <div class="gbs-resolution">
               <button
@@ -244,8 +269,11 @@
             </legend>
             <!-- prettier-ignore -->
             <ul class="gbs-help">
+              <li>ADC Gain sets how strongly the console's signal is amplified as it is digitised (the input side). Too low looks dim. Too high clips bright areas to flat white and that detail is lost.</li>
+              <li>This differs from Brightness in Picture Color (Filters tab), which shifts the already digitised picture lighter or darker on the way out. It mostly changes how dark blacks look and cannot bring back clipped detail.</li>
+              <li>Set ADC Gain first, then fine tune with Brightness.</li>
               <li>Gain +/- adjusts the gain for the currently loaded preset.</li>
-              <li>Auto Gain increases gain so bright areas are displayed as white, then decreases it when clipping is detected. Calibrate for a few seconds on a white screen.</li>
+              <li>Auto Gain raises the gain until bright areas show as white, and lowers it when clipping is detected. Calibrate for a few seconds on a white screen.</li>
             </ul>
             <div class="gbs-flex gbs-margin__bottom--16">
               <button
@@ -607,6 +635,77 @@
               </ul>
             </div>
           </fieldset>
+          <fieldset class="gbs-fieldset">
+            <legend class="gbs-fieldset__legend gbs-fieldset__legend--help">
+              <div class="gbs-icon">invert_colors</div>
+              <div>Picture Color</div>
+            </legend>
+            <ul class="gbs-help">
+              <li>Brightness, contrast and color strength of the output. To keep a change, save it to a preset slot.</li>
+              <li>Reset returns all three to the defaults.</li>
+            </ul>
+            <div class="gbs-flex">
+              <button
+                gbs-message="T"
+                gbs-message-type="user"
+                gbs-click="repeat"
+                class="gbs-button gbs-button__control"
+              >
+                <div class="gbs-icon">remove_circle_outline</div>
+                <div>brightness</div>
+              </button>
+              <button
+                gbs-message="Z"
+                gbs-message-type="user"
+                gbs-click="repeat"
+                class="gbs-button gbs-button__control"
+              >
+                <div class="gbs-icon">add_circle_outline</div>
+                <div>brightness</div>
+              </button>
+            </div>
+            <div class="gbs-flex">
+              <button
+                gbs-message="M"
+                gbs-message-type="user"
+                gbs-click="repeat"
+                class="gbs-button gbs-button__control"
+              >
+                <div class="gbs-icon">remove_circle_outline</div>
+                <div>contrast</div>
+              </button>
+              <button
+                gbs-message="N"
+                gbs-message-type="user"
+                gbs-click="repeat"
+                class="gbs-button gbs-button__control"
+              >
+                <div class="gbs-icon">add_circle_outline</div>
+                <div>contrast</div>
+              </button>
+            </div>
+            <div class="gbs-flex">
+              <button class="gbs-button gbs-button__control" onclick="changeSaturation(-1)">
+                <div class="gbs-icon">remove_circle_outline</div>
+                <div>color</div>
+              </button>
+              <button class="gbs-button gbs-button__control" onclick="changeSaturation(1)">
+                <div class="gbs-icon">add_circle_outline</div>
+                <div>color</div>
+              </button>
+            </div>
+            <div class="gbs-flex">
+              <button
+                gbs-message="U"
+                gbs-message-type="user"
+                gbs-click="normal"
+                class="gbs-button gbs-button__control"
+              >
+                <div class="gbs-icon">settings_backup_restore</div>
+                <div>reset color</div>
+              </button>
+            </div>
+          </fieldset>
         </section>
 
         <section name="preferences" hidden>
@@ -737,10 +836,10 @@
               </tr>
               <tr>
                 <td>
-                  Status LED sleep
+                  Persistent status LED
                   <!-- prettier-ignore -->
                   <ul class="gbs-help">
-                    <li>Turns the blue LED off after 5 seconds of stable signal.</li>
+                    <li>Keeps the blue LED lit. When off, the LED goes dark after 5 seconds of stable signal.</li>
                   </ul>
                 </td>
                 <td
@@ -751,6 +850,23 @@
                   gbs-toggle-switch="ledAutoOff"
                 >
                   toggle_off
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  Signal loss delay
+                  <ul class="gbs-help">
+                    <li>How long to wait after the console goes off before the output shuts down. The screen is black meanwhile. Times are approximate.</li>
+                  </ul>
+                </td>
+                <td>
+                  <select class="gbs-select" gbs-delay>
+                    <option value="0">1 s</option>
+                    <option value="1">3 s</option>
+                    <option value="2">5 s</option>
+                    <option value="3">10 s</option>
+                    <option value="4">40 s</option>
+                  </select>
                 </td>
               </tr>
               <tr>
@@ -794,17 +910,23 @@
                   toggle_off
                 </td>
               </tr>
-              <tr>
-                <td class="gbs-padding__left-16">Switch Lock Method</td>
-                <td
-                  class="gbs-icon"
-                  gbs-message="i"
-                  gbs-message-type="user"
-                  gbs-click="normal"
-                  style="cursor: pointer"
-                >
-                  swap_horiz
+              <tr gbs-lock-row>
+                <td colspan="2" class="gbs-preferences__child">
+                  Lock Method
+                  <!-- prettier-ignore -->
+                  <ul class="gbs-help">
+                    <li>VTotal + VSST changes the frame length and moves the vertical sync with it. VTotal changes the frame length only.</li>
+                    <li>Not needed with the clock generator, so it is dimmed while the generator is in use.</li>
+                  </ul>
                 </td>
+              </tr>
+              <tr gbs-lock-row>
+                <td class="gbs-padding__left-16">VTotal + VSST</td>
+                <td class="gbs-icon gbs-rocker" gbs-lock="0">toggle_off</td>
+              </tr>
+              <tr gbs-lock-row>
+                <td class="gbs-padding__left-16">VTotal</td>
+                <td class="gbs-icon gbs-rocker" gbs-lock="1">toggle_off</td>
               </tr>
               <tr>
                 <td colspan="2" class="gbs-preferences__child">
@@ -847,7 +969,7 @@
                   Developer Mode
                   <!-- prettier-ignore -->
                   <ul class="gbs-help">
-                    <li>Enables the developer menu which contains various debugging tools</li>
+                    <li>Shows the Advanced Options tab with various debugging tools</li>
                   </ul>
                 </td>
                 <td class="gbs-icon gbs-rocker">toggle_off</td>
@@ -863,6 +985,15 @@
                 </td>
                 <td class="gbs-icon gbs-rocker">toggle_off</td>
               </tr>
+              <tr gbs-mono>
+                <td>
+                  Monochrome interface
+                  <ul class="gbs-help">
+                    <li>White instead of orange. Remembered by this browser only.</li>
+                  </ul>
+                </td>
+                <td class="gbs-icon gbs-rocker">toggle_off</td>
+              </tr>
             </table>
           </fieldset>
         </section>
@@ -871,10 +1002,10 @@
           <fieldset class="gbs-fieldset">
             <legend class="gbs-fieldset__legend gbs-fieldset__legend--help">
               <div class="gbs-icon">input</div>
-              <div>Developer</div>
+              <div>Advanced Options</div>
             </legend>
-            <div class="gbs-flex gbs-margin__bottom--16">
-              <button class="gbs-button" gbs-output-toggle>
+            <div class="gbs-flex">
+              <button gbs-state="console" class="gbs-button" gbs-output-toggle>
                 <div class="gbs-icon">code</div>
                 <div>Toggle Console</div>
               </button>
@@ -882,7 +1013,7 @@
             <ul class="gbs-help">
               <li>Toggle Console: shows or hides the log output.</li>
             </ul>
-            <div class="gbs-flex gbs-margin__bottom--16">
+            <div class="gbs-flex">
               <button
                 gbs-message="-"
                 gbs-message-type="action"
@@ -921,8 +1052,9 @@
               </button>
             </div>
             <ul class="gbs-help">
-              <li>MEM Left / Right: shifts the picture horizontally within the frame.</li>
-              <li>HS Left / Right: moves the output horizontal sync pulse.</li>
+              <li>MEM Left / Right: moves the picture after scaling, inside the output frame.</li>
+              <li>HS Left / Right: moves the sync pulse sent to the monitor, so the monitor places the whole frame differently.</li>
+              <li>For everyday centering use Position in Picture Control, which moves the picture before scaling.</li>
             </ul>
             <div class="gbs-flex">
               <button
@@ -934,7 +1066,7 @@
                 <div class="gbs-icon">list</div>
                 <div>List Options</div>
               </button>
-              <button
+              <button gbs-state="print"
                 gbs-message="i"
                 gbs-message-type="action"
                 gbs-click="normal"
@@ -964,7 +1096,7 @@
                 gbs-message="F"
                 gbs-message-type="user"
                 gbs-click="normal"
-                class="gbs-button gbs-margin__bottom--16"
+                class="gbs-button"
               >
                 <div class="gbs-icon">add_a_photo</div>
                 <div>Freeze Capture</div>
@@ -975,7 +1107,7 @@
             </ul>
 
             <div class="gbs-flex">
-              <button
+              <button gbs-state="filter"
                 gbs-message="F"
                 gbs-message-type="action"
                 gbs-click="normal"
@@ -999,7 +1131,7 @@
               <li>Cycle SDRAM: steps through memory clock speeds.</li>
             </ul>
             <div class="gbs-flex">
-              <button
+              <button gbs-state="debug"
                 gbs-message="D"
                 gbs-message-type="action"
                 gbs-click="normal"
@@ -1070,7 +1202,7 @@
               <li>Invert Sync: flips the output sync polarity.</li>
             </ul>
             <div class="gbs-flex">
-              <button
+              <button gbs-state="watch"
                 gbs-message="m"
                 gbs-message-type="action"
                 gbs-click="normal"
@@ -1114,7 +1246,7 @@
                 <div>60/50Hz HDMI</div>
               </button>
 
-              <button
+              <button gbs-state="offset"
                 gbs-message="E"
                 gbs-message-type="user"
                 gbs-click="normal"
@@ -1166,12 +1298,15 @@
             <div class="gbs-flex">
               <button
                 gbs-message="c"
+                gbs-info-ota
                 gbs-message-type="action"
                 gbs-click="normal"
                 class="gbs-button gbs-button__control"
               >
-                <div class="gbs-icon">system_update_alt</div>
-                <div>Enable OTA</div>
+                <svg class="gbs-ota" viewBox="-2 -2 28 28">
+                  <path d="M9.77 3.69L10.28 1.14L13.72 1.14L14.23 3.69L16.30 4.55L18.47 3.10L20.90 5.53L19.45 7.70L20.31 9.77L22.86 10.28L22.86 13.72L20.31 14.23L19.45 16.30L20.90 18.47L18.47 20.90L16.30 19.45L14.23 20.31L13.72 22.86L10.28 22.86L9.77 20.31L7.70 19.45L5.53 20.90L3.10 18.47L4.55 16.30L3.69 14.23L1.14 13.72L1.14 10.28L3.69 9.77L4.55 7.70L3.10 5.53L5.53 3.10L7.70 4.55ZM12 7.5v8M8.8 12.5l3.2 3.2 3.2-3.2" />
+                </svg>
+                <div>OTA</div>
               </button>
               <button
                 gbs-message="a"
@@ -1196,7 +1331,7 @@
           <fieldset class="gbs-fieldset">
             <legend class="gbs-fieldset__legend gbs-fieldset__legend--help"">
               <div class="gbs-icon">sd_card</div>
-              <div>Backup [intended for same device]</div>
+              <div>Backup configurations</div>
             </legend>
             <!-- prettier-ignore -->
             <ul class="gbs-help">
@@ -1276,6 +1411,22 @@
               </div>
             </fieldset>
           </fieldset>
+          <fieldset class="gbs-fieldset gbs-info">
+            <legend class="gbs-fieldset__legend">
+              <div class="gbs-icon">tune</div>
+              <div>System Info</div>
+            </legend>
+            <dl>
+              <dt>Firmware</dt><dd gbs-info="firmware">GBSC</dd>
+              <dt>IP address</dt>
+              <dd gbs-info="ip">-</dd>
+              <dt>Microcontroller</dt><dd>ESP8266 (ESP-12E)</dd>
+              <dt>Wi-Fi signal strength</dt><dd gbs-info="rssi">-</dd>
+              <dt>Si5351 clock generator</dt><dd gbs-info="gen">-</dd>
+              <dt>Memory</dt><dd gbs-info="heap">-</dd>
+              <dt>Uptime</dt><dd gbs-info="up">-</dd>
+            </dl>
+          </fieldset>
         </section>
         <section name="prompt" hidden>
           <fieldset class="gbs-fieldset">
@@ -1332,7 +1483,7 @@
           <fieldset class="gbs-fieldset gbs-fieldset-output">
             <legend class="gbs-fieldset__legend">
               <div class="gbs-icon">code</div>
-              <div>Output</div>
+              <div>Console</div>
             </legend>
             <div class="gbs-output__wrap">
               <button class="gbs-button gbs-output__clear" gbs-output-clear>

@@ -302,7 +302,8 @@ const createWebSocket = () => {
                             break;
                         }
                         case "ledAutoOff":
-                            toggleMethod(button, (optionByte2 & 0x08) == 0x08);
+                            // "persistent LED" is the opposite of the stored "turn it off" setting
+                            toggleMethod(button, (optionByte2 & 0x08) == 0);
                             break;
                     }
                 });
@@ -537,6 +538,9 @@ const updateDeveloperMode = (developerMode) => {
         document.body.classList.add("gbs-output-hide");
     }
     GBSControl.ui.developerSwitch.querySelector(".gbs-icon").innerText = developerMode ? "toggle_on" : "toggle_off";
+    document
+        .querySelector("[gbs-output-toggle]")
+        .toggleAttribute("active", developerMode);
 };
 const updateCustomSlotFilters = (customFilters = GBSStorage.read("customSlotFilters") === true) => {
     if (customFilters) {
@@ -904,6 +908,7 @@ const initOutputToggle = () => {
     const button = document.querySelector("[gbs-output-toggle]");
     button.addEventListener("click", () => {
         document.body.classList.toggle("gbs-output-hide");
+        button.toggleAttribute("active", !document.body.classList.contains("gbs-output-hide"));
     });
 };
 const initControlMobileKeys = () => {
@@ -1104,6 +1109,131 @@ const initUI = () => {
     initDeveloperMode();
     initHelp();
 };
+const COLOR_ORANGE = "#e8792b";
+const COLOR_MONO = "#cdcdcd"; // rgb(205, 205, 205)
+const applyTheme = (color) => {
+    const rgb = [1, 3, 5].map((i) => parseInt(color.substr(i, 2), 16)).join(", ");
+    document.documentElement.style.setProperty("--color-primary", color);
+    document.documentElement.style.setProperty("--color-primary-rgba", rgb);
+    const row = document.querySelector("[gbs-mono]");
+    row.toggleAttribute("active", color === COLOR_MONO);
+    row.querySelector(".gbs-icon").textContent =
+        color === COLOR_MONO ? "toggle_on" : "toggle_off";
+};
+const initTheme = () => {
+    const row = document.querySelector("[gbs-mono]");
+    row.querySelector(".gbs-icon").addEventListener("click", () => {
+        const color = row.hasAttribute("active") ? COLOR_ORANGE : COLOR_MONO;
+        applyTheme(color);
+        try {
+            localStorage.setItem("gbs-color", color);
+        }
+        catch (e) { }
+    });
+    let saved = null;
+    try {
+        saved = localStorage.getItem("gbs-color");
+    }
+    catch (e) { }
+    // "#ebebeb" was the earlier, brighter white
+    const mono = saved === COLOR_MONO || saved === "#ebebeb";
+    applyTheme(mono ? COLOR_MONO : COLOR_ORANGE);
+};
+const changeSaturation = (direction) => {
+    fetch(`/config?sat=${direction}&t=${Date.now()}`);
+};
+// resolution plus refresh rate; info.hz is in hundredths, 0 while unknown
+const outputText = (info) => {
+    if (info.output === "Pass through") {
+        const source = info.signal.match(/\d+ Hz/); // same rate as the input
+        return source ? `${info.output}, ${source[0]}` : info.output;
+    }
+    return info.hz
+        ? `${info.output}, ${Number((info.hz / 100).toFixed(2))} Hz`
+        : info.output;
+};
+const showInfo = (info) => {
+    const minutes = Math.floor(info.up / 60);
+    // info.build is the compile date, e.g. "Dec 27 2026"
+    const [month, day, year] = info.build.trim().split(/\s+/);
+    const monthNumber = "JanFebMarAprMayJunJulAugSepOctNovDec".indexOf(month) / 3 + 1;
+    const pad = (value) => `0${value}`.slice(-2);
+    const totalRam = 80; // KB of data RAM in the ESP8266
+    const text = {
+        input: info.input === "-" ? info.signal : `${info.input}, ${info.signal}`,
+        output: outputText(info),
+        ip: info.ip,
+        firmware: `GBSC-${year}${pad(monthNumber)}${pad(day)}`,
+        rssi: info.rssi
+            ? `${info.rssi} dBm (${info.rssi > -60 ? "good" : info.rssi > -72 ? "fair" : "weak"})`
+            : "Access point mode",
+        gen: ["Not detected", "Active", "Turned off in settings"][info.gen],
+        heap: `${(totalRam - info.heap / 1024).toFixed(1)} / ${totalRam} KB used`,
+        up: `${Math.floor(minutes / 60)} h ${minutes % 60} min`,
+    };
+    Object.keys(text).forEach((key) => {
+        document.querySelectorAll(`[gbs-info="${key}"]`).forEach((element) => {
+            element.textContent = text[key];
+        });
+    });
+    document.querySelector("[gbs-info-ota]").toggleAttribute("active", info.ota === 1);
+    document.querySelectorAll("[gbs-lock]").forEach((cell) => {
+        const on = cell.getAttribute("gbs-lock") === `${info.lock}`;
+        cell.parentElement.toggleAttribute("active", on);
+        cell.textContent = on ? "toggle_on" : "toggle_off";
+    });
+    // the lock method has no effect while the clock generator is in use
+    document.querySelectorAll("[gbs-lock-row]").forEach((row) => {
+        row.toggleAttribute("disabled", info.gen === 1);
+    });
+    // light up the advanced options that are switched on
+    // (bit 1, frozen picture, is reported but not shown)
+    const states = { print: 0, filter: 2, debug: 3, watch: 4, offset: 5 };
+    Object.keys(states).forEach((key) => {
+        document
+            .querySelector(`[gbs-state="${key}"]`)
+            .toggleAttribute("active", (info.dev & (1 << states[key])) !== 0);
+    });
+    const delay = document.querySelector("[gbs-delay]");
+    if (document.activeElement !== delay) {
+        delay.value = `${info.delay}`;
+    }
+};
+let infoBusy = false;
+const updateInfo = () => {
+    if (infoBusy || document.hidden) {
+        return;
+    }
+    infoBusy = true;
+    fetch(`/info?t=${Date.now()}`)
+        .then((response) => response.json())
+        .then(showInfo)
+        .catch(() => { })
+        .then(() => {
+        infoBusy = false;
+    });
+};
+const initInfo = () => {
+    const delay = document.querySelector("[gbs-delay]");
+    delay.addEventListener("change", () => {
+        fetch(`/config?delay=${delay.value}&t=${Date.now()}`);
+        delay.blur();
+    });
+    document.querySelectorAll("[gbs-lock]").forEach((button) => {
+        button.addEventListener("click", () => {
+            // "i" switches between the two methods
+            if (!button.parentElement.hasAttribute("active")) {
+                fetch(`/uc?i&${Date.now()}`).then(updateInfo);
+            }
+        });
+    });
+    // refresh soon after a click, so the button lights up without the usual wait
+    document.querySelectorAll("[gbs-state]").forEach((button) => {
+        button.addEventListener("click", () => setTimeout(updateInfo, 800));
+    });
+    updateInfo();
+    setInterval(updateInfo, 2000);
+};
 const initStars = () => {
     const sky = document.createElement("div");
     sky.className = "gbs-stars";
@@ -1122,6 +1252,8 @@ const initStars = () => {
 };
 const main = () => {
     initStars();
+    initTheme();
+    initInfo();
     const ip = location.hostname;
     GBSControl.serverIP = ip;
     GBSControl.webSocketServerUrl = `ws://${ip}:81/`;

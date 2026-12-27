@@ -212,6 +212,15 @@ struct runTimeOptions rtos;
 struct runTimeOptions *rto = &rtos;
 struct userOptions uopts;
 struct userOptions *uopt = &uopts;
+
+// signal loss delay choices; 40 keeps the original behaviour
+const uint8_t lossDelaySeconds[] = {1, 3, 5, 10, 40};
+// set by the web handler, applied in loop()
+volatile bool configSavePending = false;
+volatile int8_t saturationSteps = 0;
+volatile unsigned long infoRequestedAt = 0; // last time the web UI asked for /info
+volatile uint8_t devStates = 0;             // which advanced options are on
+volatile uint16_t outputHzX100 = 0;         // measured output refresh rate, 0 = unknown
 struct adcOptions adcopts;
 struct adcOptions *adco = &adcopts;
 
@@ -6010,7 +6019,11 @@ void runSyncWatcher()
         rto->continousStableCounter = 0;
         lastVsyncLock = millis(); // best reset this
 	if (rto->noSyncCounter == 5) GBS::DAC_RGBS_PWDNZ::write(0);    
-        if (rto->noSyncCounter == 150) rto->noSyncCounter = 0x07fe;  
+        // give up after the delay chosen in the web UI (about 50 counts per second)
+        if (lossDelaySeconds[uopt->lossDelay] < 40 &&
+            rto->noSyncCounter == lossDelaySeconds[uopt->lossDelay] * 50) {
+            rto->noSyncCounter = 0x07fe;
+        }
         if (rto->noSyncCounter == 1) {
             freezeVideo();
             return; // do nothing else
@@ -7134,6 +7147,7 @@ void loadDefaultUserOptions()
     uopt->scanlineStrength = 0x30;           // #18
     uopt->disableExternalClockGenerator = 0; // #19
     uopt->ledAutoOff = 0;                    // #20
+    uopt->lossDelay = 1;                     // #21 (3 seconds)
 }
 
 #if !ENABLE_WIFI
@@ -7450,6 +7464,10 @@ void setup()
             uopt->ledAutoOff = (uint8_t)(f.read() - '0'); // #20
             if (uopt->ledAutoOff > 1)
                 uopt->ledAutoOff = 0;
+
+            uopt->lossDelay = (uint8_t)(f.read() - '0'); // #21
+            if (uopt->lossDelay > 4)
+                uopt->lossDelay = 1;
 
             f.close();
         }
@@ -7809,6 +7827,63 @@ void myLog(char const* type, char command) {
         type, command, uopt->presetPreference, uopt->presetSlot, rto->presetID);
 }
 
+// apply changes requested by the web UI outside of the web server callbacks
+// bits: 0 print info, 1 frozen, 2 ADC filter, 3 debug view, 4 syncwatcher, 5 IF auto offset
+// read here in loop(), because the web server must not use I2C
+void updateDevStates()
+{
+    static unsigned long lastRead = 0;
+    if (infoRequestedAt == 0 || millis() - infoRequestedAt > 5000 || millis() - lastRead < 500) {
+        return; // nobody is watching, or read recently
+    }
+    lastRead = millis();
+    devStates = (rto->printInfos ? 0x01 : 0) |
+                ((GBS::CAPTURE_ENABLE::read() == 0 && !rto->videoIsFrozen) ? 0x02 : 0) |
+                (GBS::ADC_FLTR::read() > 0 ? 0x04 : 0) |
+                (GBS::ADC_UNUSED_62::read() != 0 ? 0x08 : 0) |
+                (rto->syncWatcherEnabled ? 0x10 : 0) |
+                (GBS::IF_AUTO_OFST_EN::read() ? 0x20 : 0);
+}
+
+// measuring takes a few frames, so only do it for the web UI, on a stable
+// picture, after a change and then every 30 seconds
+void updateOutputRate()
+{
+    static unsigned long changedAt = 0, triedAt = 0;
+    static uint16_t lastMode = 0;
+    uint16_t mode = (rto->presetID << 8) | rto->videoStandardInput;
+
+    if (rto->sourceDisconnected || rto->noSyncCounter > 0 || rto->outModeHdBypass || mode != lastMode) {
+        lastMode = mode;
+        changedAt = millis();
+        outputHzX100 = 0;
+        return;
+    }
+    if (infoRequestedAt == 0 || millis() - infoRequestedAt > 5000 || millis() - changedAt < 3000 ||
+        millis() - triedAt < (outputHzX100 == 0 ? 5000UL : 30000UL)) {
+        return;
+    }
+    triedAt = millis();
+    float rate = getOutputFrameRate();
+    outputHzX100 = (rate >= 47.0f && rate <= 86.0f) ? (uint16_t)(rate * 100.0f + 0.5f) : 0;
+}
+
+void handleWebConfig()
+{
+    updateDevStates();
+    updateOutputRate();
+    if (saturationSteps != 0) {
+        int8_t steps = saturationSteps;
+        saturationSteps = 0;
+        GBS::VDS_UCOS_GAIN::write(GBS::VDS_UCOS_GAIN::read() + steps);
+        GBS::VDS_VCOS_GAIN::write(GBS::VDS_VCOS_GAIN::read() + steps);
+    }
+    if (configSavePending) {
+        configSavePending = false;
+        saveUserPrefs();
+    }
+}
+
 // turn the LED off after a few seconds of stable signal (web UI option)
 void handleLedAutoOff()
 {
@@ -7824,6 +7899,7 @@ void handleLedAutoOff()
 void loop()
 {
     handleLedAutoOff();
+    handleWebConfig();
 
     static uint8_t readout = 0;
     static uint8_t segmentCurrent = 255;
@@ -9796,6 +9872,77 @@ void startWebserver()
         request->send(200, "application/json", result ? "true" : "false");
     });
 
+    server.on("/config", HTTP_GET, [](AsyncWebServerRequest *request) {
+        if (request->hasParam("delay")) {
+            int value = request->getParam("delay")->value().toInt();
+            if (value >= 0 && value <= 4) {
+                uopt->lossDelay = value;
+                configSavePending = true;
+            }
+        }
+        if (request->hasParam("sat")) {
+            saturationSteps += request->getParam("sat")->value().toInt() > 0 ? 1 : -1;
+        }
+        request->send(200, "application/json", "true");
+    });
+
+    // only reads values already in RAM, no I2C from the web server
+    server.on("/info", HTTP_GET, [](AsyncWebServerRequest *request) {
+        if (ESP.getFreeHeap() < 10000) {
+            request->send(503);
+            return;
+        }
+        const char *input = "-";
+        const char *signal = "No signal";
+        const char *output = "-";
+        uint8_t video = rto->videoStandardInput;
+
+        if (!rto->sourceDisconnected && video > 0) {
+            input = (video == 14 || video == 15) ? "VGA (RGBHV)"
+                    : rto->inputIsYpBpR          ? "Component"
+                                                 : "RGB";
+            const char *names[] = {"480i / 240p, 60 Hz", "576i / 288p, 50 Hz",
+                                   "480p, 60 Hz", "576p, 50 Hz", "720p", "1080i", "1080p"};
+            signal = video <= 7 ? names[video - 1]
+                     : video >= 14 ? "Computer / VGA"
+                                   : "Medium resolution";
+
+            uint8_t id = rto->presetID;
+            if (id == PresetHdBypass || id == PresetBypassRGBHV) {
+                output = "Pass through";
+            } else {
+                switch (id & 0x0f) {
+                    case 1: output = "1280x960"; break;
+                    case 2: output = "1280x1024"; break;
+                    case 3: output = "1280x720"; break;
+                    case 4: output = "480p / 576p"; break;
+                    case 5: output = "1920x1080"; break;
+                    case 6: output = "15 kHz"; break;
+                    default: output = "Custom"; break;
+                }
+            }
+        }
+
+        // 0: not detected, 1: active, 2: turned off in settings
+        int clockGen = uopt->disableExternalClockGenerator ? 2 : (rto->extClockGenDetected ? 1 : 0);
+        int rssi = WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : 0; // 0: not on a network
+
+        infoRequestedAt = millis();
+
+        IPAddress ip = WiFi.status() == WL_CONNECTED ? WiFi.localIP() : WiFi.softAPIP();
+
+        char json[480];
+        snprintf(json, sizeof(json),
+                 "{\"input\":\"%s\",\"signal\":\"%s\",\"output\":\"%s\",\"lock\":%d,"
+                 "\"gen\":%d,\"ota\":%d,\"delay\":%d,\"rssi\":%d,\"heap\":%u,\"up\":%lu,"
+                 "\"dev\":%d,\"hz\":%u,\"ip\":\"%u.%u.%u.%u\",\"build\":\"%s\"}",
+                 input, signal, output, uopt->frameTimeLockMethod, clockGen,
+                 rto->allowUpdatesOTA ? 1 : 0, uopt->lossDelay, rssi,
+                 ESP.getFreeHeap(), millis() / 1000, devStates,
+                 outputHzX100, ip[0], ip[1], ip[2], ip[3], __DATE__);
+        request->send(200, "application/json", json);
+    });
+
     server.on("/slot/remove", HTTP_GET, [](AsyncWebServerRequest *request) {
         bool result = false;
         int params = request->params();
@@ -10284,6 +10431,7 @@ void saveUserPrefs()
     f.write(uopt->scanlineStrength + '0');              // #18
     f.write(uopt->disableExternalClockGenerator + '0'); // #19
     f.write(uopt->ledAutoOff + '0');                    // #20
+    f.write(uopt->lossDelay + '0');                     // #21
 
 
     f.close();
