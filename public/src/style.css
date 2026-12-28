@@ -1131,3 +1131,31 @@ tr[active] .gbs-rocker::after {
   padding: 12px;
   text-align: center;
 }
+
+.gbs-floppy {
+  fill: currentColor;
+  height: 24px;
+  pointer-events: none;
+  width: 24px;
+}
+
+.gbs-flex[hidden] {
+  display: none;
+}
+
+.gbs-button.gbs-button__slot {
+  flex: 0 0 auto;
+  padding-bottom: 6px;
+  padding-top: 6px;
+}
+
+/* the preset that is on screen right now */
+.gbs-button.gbs-button__slot[gbs-loaded],
+.gbs-button.gbs-button__slot[gbs-loaded]:hover {
+  background-color: var(--color-primary);
+}
+
+.gbs-button.gbs-button__slot[gbs-loaded]::before,
+.gbs-button.gbs-button__slot[gbs-loaded]::after {
+  color: #0a0908;
+}

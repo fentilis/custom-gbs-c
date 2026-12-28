@@ -401,10 +401,12 @@ const newPreset = () => {
 };
 const savePreset = () => {
     const slot = selectedSlot();
-    if (!slot || !confirm(`Save the current settings to "${slot.name}"?`)) {
+    if (!slot) {
         return;
     }
-    writePreset(slot.index, slot.chr, slot.name);
+    gbsConfirm(`Save the current settings to "${slot.name}"?`)
+        .then(() => writePreset(slot.index, slot.chr, slot.name))
+        .catch(() => { });
 };
 const renamePreset = () => {
     const slot = selectedSlot();
@@ -417,10 +419,11 @@ const renamePreset = () => {
 };
 const deletePreset = () => {
     const slot = selectedSlot();
-    if (!slot || !confirm(`Delete preset "${slot.name}"?`)) {
+    if (!slot) {
         return;
     }
-    fetch(`/slot/remove?index=${slot.index}&${+new Date()}`)
+    gbsConfirm(`Delete preset "${slot.name}"?`)
+        .then(() => fetch(`/slot/remove?index=${slot.index}&${+new Date()}`))
         .then(refreshSlots)
         .catch(() => { });
 };
@@ -454,52 +457,51 @@ const setSlot = (slot) => {
     GBSControl.ui.slotButtonList.forEach(toggleButtonActive(`slot-${slot}`));
     return fetch(`/slot/set?slot=${slot}&${+new Date()}`);
 };
-// preset files on the device are named /preset_<signal>.<slot>
-const signalNames = {
-    ntsc: "480i",
-    pal: "576i",
-    ntsc_480p: "480p",
-    pal_576p: "576p",
-    ntsc_720p: "720p",
-    ntsc_1080p: "1080i",
-    medium_res: "medium",
-    vga_upscale: "VGA",
-    unknown: "other",
+// null until the device has answered
+let slotInputs = null;
+const presetOutputName = (id) => {
+    if (id === 0x21 || id === 0x22) {
+        return "Pass through";
+    }
+    return (["", "1280x960", "1280x1024", "1280x720", "480p/576p", "1920x1080", "15 kHz"][id & 0x0f] || "");
 };
-let slotSignals = {};
-const fetchSlotSignals = () => fetch(`/spiffs/dir?${+new Date()}`)
+// what each preset has saved: [slot, "ntsc" or "pal", preset id]
+const fetchSlotOutputs = () => fetch(`/slot/outputs?${+new Date()}`)
     .then((response) => response.json())
-    .then((files) => {
+    .then((saved) => {
     const found = {};
-    Object.keys(signalNames).forEach((type) => {
-        (files || []).forEach((file) => {
-            const prefix = `/preset_${type}.`;
-            if (file.indexOf(prefix) === 0 && file.length === prefix.length + 1) {
-                const chr = file.slice(-1);
-                (found[chr] = found[chr] || []).push(signalNames[type]);
+    // NTSC first
+    ["ntsc", "pal"].forEach((type) => {
+        (saved || []).forEach(([chr, input, id]) => {
+            if (input === type) {
+                (found[chr] = found[chr] || []).push({
+                    label: type.toUpperCase(),
+                    output: presetOutputName(id & 0x7f),
+                });
             }
         });
     });
-    slotSignals = found;
+    slotInputs = found;
 });
 const updateSlotNames = () => {
     let used = 0;
     for (let i = 0; i < GBSControl.maxSlots; i++) {
         const el = document.querySelector(`[gbs-slot-id="${i}"]`);
         const name = GBSControl.structs.slots[i].name.replace(/\0[\s\S]*$/, "").trim();
-        const signals = slotSignals[el.getAttribute("gbs-message")];
-        const resolution = getSlotPresetName(parseInt(GBSControl.structs.slots[i].presetID, 10));
+        const inputs = slotInputs && slotInputs[el.getAttribute("gbs-message")];
         el.setAttribute("gbs-name", name);
-        el.setAttribute("gbs-meta", signals ? `${resolution}\n${signals.join(" · ")}` : "nothing saved");
+        el.setAttribute("gbs-meta", inputs
+            ? inputs.map((input) => `${input.label} ${input.output}`).join("\n")
+            : slotInputs
+                ? "nothing saved"
+                : "");
         el.hidden = isEmptySlot(name);
         used += el.hidden ? 0 : 1;
     }
     document.querySelector("[gbs-presets-empty]").hidden = used > 0;
 };
 const fetchSlotNames = () => {
-    return fetchSlotSignals()
-        .catch(() => { })
-        .then(() => fetch(`/bin/slots.bin?${+new Date()}`))
+    return fetch(`/bin/slots.bin?${+new Date()}`)
         .then((response) => response.arrayBuffer())
         .then((arrayBuffer) => {
         if (arrayBuffer.byteLength ===
@@ -507,38 +509,18 @@ const fetchSlotNames = () => {
             GBSControl.structs = {
                 slots: StructParser.parseStructArray(arrayBuffer, Structs, "slots"),
             };
+            // fill in the resolutions afterwards, so the page doesn't wait for them
+            fetchSlotOutputs()
+                .then(() => {
+                if (document.querySelector('[gbs-slot-id="0"]')) {
+                    updateSlotNames();
+                }
+            })
+                .catch(() => { });
             return true;
         }
         return false;
     });
-};
-const getSlotPresetName = (presetID) => {
-    switch (presetID) {
-        case 0x01:
-        case 0x011:
-            return "1280x960";
-        case 0x02:
-        case 0x012:
-            return "1280x1024";
-        case 0x03:
-        case 0x013:
-            return "1280x720";
-        case 0x05:
-        case 0x015:
-            return "1920x1080";
-        case 0x06:
-        case 0x016:
-            return "DOWNSCALE";
-        case 0x04:
-            return "720x480";
-        case 0x14:
-            return "768x576";
-        case 0x21: // bypass 1
-        case 0x22: // bypass 2
-            return "BYPASS";
-        default:
-            return "CUSTOM";
-    }
 };
 const fetchSlotNamesErrorRetry = () => {
     setTimeout(fetchSlotNamesAndInit, 1000);
@@ -556,7 +538,7 @@ const fetchSlotNamesAndInit = () => {
             updateSlotNames();
             createWebSocket();
             createIntervalChecks();
-            setTimeout(hideLoading, 1000);
+            setTimeout(hideLoading, 300);
         });
     }, fetchSlotNamesErrorRetry)
         .catch(fetchSlotNamesErrorRetry);
@@ -1085,7 +1067,16 @@ const gbsPromptPromise = {
     resolve: null,
     reject: null,
 };
+// the prompt window without the text field
+const gbsConfirm = (text) => {
+    const answer = gbsPrompt(text);
+    document.querySelector("[gbs-prompt-field]").setAttribute("hidden", "");
+    document.querySelector("[gbs-prompt-icon]").textContent = "help_outline";
+    return answer;
+};
 const gbsPrompt = (text, defaultValue = "") => {
+    document.querySelector("[gbs-prompt-field]").removeAttribute("hidden");
+    document.querySelector("[gbs-prompt-icon]").textContent = "keyboard";
     GBSControl.ui.promptContent.textContent = text;
     GBSControl.ui.prompt.removeAttribute("hidden");
     GBSControl.ui.promptInput.value = defaultValue;
@@ -1137,9 +1128,6 @@ const initTheme = () => {
     const mono = saved === COLOR_MONO || saved === "#ebebeb";
     applyTheme(mono ? COLOR_MONO : COLOR_ORANGE);
 };
-const changeSaturation = (direction) => {
-    fetch(`/config?sat=${direction}&t=${Date.now()}`);
-};
 // resolution plus refresh rate; info.hz is in hundredths, 0 while unknown
 const outputText = (info) => {
     if (info.output === "Pass through") {
@@ -1172,6 +1160,10 @@ const showInfo = (info) => {
         heap: `${(totalRam - info.heap / 1024).toFixed(1)} / ${totalRam} KB used`,
         up: `${Math.floor(minutes / 60)} h ${minutes % 60} min`,
     };
+    // highlighted: this preset is on screen, unchanged since it was loaded or saved
+    document.querySelectorAll('[gbs-role="slot"]').forEach((slot) => {
+        slot.toggleAttribute("gbs-loaded", slot.getAttribute("gbs-message") === info.loaded);
+    });
     Object.keys(text).forEach((key) => {
         document.querySelectorAll(`[gbs-info="${key}"]`).forEach((element) => {
             element.textContent = text[key];

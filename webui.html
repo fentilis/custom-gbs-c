@@ -1139,6 +1139,34 @@ tr[active] .gbs-rocker::after {
   text-align: center;
 }
 
+.gbs-floppy {
+  fill: currentColor;
+  height: 24px;
+  pointer-events: none;
+  width: 24px;
+}
+
+.gbs-flex[hidden] {
+  display: none;
+}
+
+.gbs-button.gbs-button__slot {
+  flex: 0 0 auto;
+  padding-bottom: 6px;
+  padding-top: 6px;
+}
+
+/* the preset that is on screen right now */
+.gbs-button.gbs-button__slot[gbs-loaded],
+.gbs-button.gbs-button__slot[gbs-loaded]:hover {
+  background-color: var(--color-primary);
+}
+
+.gbs-button.gbs-button__slot[gbs-loaded]::before,
+.gbs-button.gbs-button__slot[gbs-loaded]::after {
+  color: #0a0908;
+}
+
     </style>
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAAAVFBMVEUAAAD////5+fnh4eEKCgzp6enw8PDCw8MrLCxERUZTVFTX19fMzM2pqqqioqJOTk8dHiC7u7yFhogzMzSxsbKWl5eRkpJiY2WdnZ53eXltbm85OzuxUg5OAAABEUlEQVQ4y7WRS7KEIAxFbwwIivj/9/73+Yim7Il2Vw/eGRCTOhUwwXcy+gQAOsg4WAnCVUhf2oENBM5x8CLyZ0EFTrXRTW3mUDgXDeIGX4VxJxUARwcv5Oms0BqQoELEoKkRPfNIV070FjwqohKmDQZ6dQegViEd0njzwAgz+BR7IlsAJlNBZ4Ghw5ai5rnHcgndUe9XhFMgIaLRNyxAZF7Q71iZK4N2ddZGgFXQqSDgpK/OGN+jzl3sLBELueSh65iE78v6EXOCB5rK5glrx3ulpYv+vgFRKJuymWWfdxREk3biJ6GW6J2bnwXln4V2nvePf+GJ+GkOTuLyNIdB9mytJRFvqUmxw9Mzy4PG4Af+AH46CY6DHZXgAAAAAElFTkSuQmCC" />
@@ -1148,8 +1176,21 @@ tr[active] .gbs-rocker::after {
       name="viewport"
       content="viewport-fit=cover, user-scalable=no, width=device-width, initial-scale=1, maximum-scale=1"
     />
+    <script>
+      // apply a saved monochrome setting before anything is drawn
+      try {
+        var saved = localStorage.getItem("gbs-color");
+        if (saved === "#cdcdcd" || saved === "#ebebeb") {
+          var style = document.documentElement.style;
+          style.setProperty("--color-primary", "#cdcdcd");
+          style.setProperty("--color-primary-rgba", "205, 205, 205");
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body tabindex="0" class="gbs-output-hide">
+    <!-- first in the page, so it covers everything while the rest arrives -->
+    <div class="gbs-loader"></div>
     <div class="gbs-container">
       <div class="gbs-menu">
         <svg
@@ -1248,12 +1289,7 @@ tr[active] .gbs-rocker::after {
             </legend>
             <!-- prettier-ignore -->
             <ul class="gbs-help">
-              <li>Check Input shows what your console sends (PS2 with component cables: Component).</li>
-              <li>Pick an Output your monitor handles well. 1280x1024 suits 50 Hz (PAL), 1280x960 suits 60 Hz (NTSC).</li>
-              <li>"Out of range" or a blank screen with a PAL source: turn on Force PAL 50Hz to 60Hz (Settings tab).</li>
-              <li>Wrong position or size: use Picture Control.</li>
-              <li>Too dark or washed out: set ADC Gain first, then Picture Color (Filters tab).</li>
-              <li>Once it looks right, save it to a preset slot.</li>
+              <li>What the GBS is receiving and what it is sending to your display, with the refresh rate.</li>
             </ul>
             <dl>
               <dt>Input</dt><dd gbs-info="input">-</dd>
@@ -1361,18 +1397,16 @@ tr[active] .gbs-rocker::after {
             <!-- prettier-ignore -->
             <ul class="gbs-help">
               <li>New preset saves the current settings under a new name.</li>
+              <li>The highlighted preset is the one on screen. The highlight goes away once you change the picture.</li>
               <li>Tap a preset to select it, then load, save over it, rename or delete it.</li>
-              <li>The small text shows which signals it has settings for. PS2 games use 576i (PAL) or 480i (NTSC), some also 480p. To add one, switch to that signal, select the same preset and save.</li>
+              <li>The small text shows the output saved for each input: PAL (576i), NTSC (480i), 480p and so on. To add one, switch to that input, select the preset and save to it.</li>
               <li>The selected preset is also the one used at startup.</li>
             </ul>
             <div class="gbs-presets" gbs-slot-html></div>
             <div class="gbs-presets__empty" gbs-presets-empty hidden>No presets yet. Set up your picture, then tap new preset.</div>
             <div class="gbs-flex">
               <button
-                class="gbs-button gbs-button__control-action"
-                active
-                gbs-element-ref="buttonLoadCustomPreset"
-                gbs-role="preset"
+                class="gbs-button gbs-button__control-action gbs-button__secondary"
                 onclick="loadPreset()"
               >
                 <div class="gbs-icon">play_arrow</div>
@@ -1382,8 +1416,8 @@ tr[active] .gbs-rocker::after {
                 class="gbs-button gbs-button__control-action gbs-button__secondary"
                 onclick="savePreset()"
               >
-                <div class="gbs-icon">fiber_manual_record</div>
-                <div>save preset</div>
+                <svg class="gbs-floppy" viewBox="0 0 24 24"><path d="M17 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7l-4-4zm-5 16a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm3-10H5V5h10v4z" /></svg>
+                <div>save to preset</div>
               </button>
             </div>
             <div class="gbs-flex">
@@ -1836,11 +1870,21 @@ tr[active] .gbs-rocker::after {
               </button>
             </div>
             <div class="gbs-flex">
-              <button class="gbs-button gbs-button__control" onclick="changeSaturation(-1)">
+              <button
+                gbs-message="J"
+                gbs-message-type="user"
+                gbs-click="repeat"
+                class="gbs-button gbs-button__control"
+              >
                 <div class="gbs-icon">remove_circle_outline</div>
                 <div>color</div>
               </button>
-              <button class="gbs-button gbs-button__control" onclick="changeSaturation(1)">
+              <button
+                gbs-message="I"
+                gbs-message-type="user"
+                gbs-click="repeat"
+                class="gbs-button gbs-button__control"
+              >
                 <div class="gbs-icon">add_circle_outline</div>
                 <div>color</div>
               </button>
@@ -2579,10 +2623,10 @@ tr[active] .gbs-rocker::after {
         <section name="prompt" hidden>
           <fieldset class="gbs-fieldset">
             <legend class="gbs-fieldset__legend">
-              <div class="gbs-icon">keyboard</div>
+              <div class="gbs-icon" gbs-prompt-icon>keyboard</div>
               <div gbs-prompt-content>Prompt</div>
             </legend>
-            <div class="gbs-flex gbs-margin__bottom--16">
+            <div class="gbs-flex gbs-margin__bottom--16" gbs-prompt-field>
               <input
                 class="gbs-button"
                 type="text"
@@ -2645,7 +2689,6 @@ tr[active] .gbs-rocker::after {
           </fieldset>
         </div>
       </div>
-      <div class="gbs-loader"></div>
     </div>
     <div class="gbs-wifi-warning" id="websocketWarning">
       <strong>Controller connection lost</strong>
@@ -3055,10 +3098,12 @@ const newPreset = () => {
 };
 const savePreset = () => {
     const slot = selectedSlot();
-    if (!slot || !confirm(`Save the current settings to "${slot.name}"?`)) {
+    if (!slot) {
         return;
     }
-    writePreset(slot.index, slot.chr, slot.name);
+    gbsConfirm(`Save the current settings to "${slot.name}"?`)
+        .then(() => writePreset(slot.index, slot.chr, slot.name))
+        .catch(() => { });
 };
 const renamePreset = () => {
     const slot = selectedSlot();
@@ -3071,10 +3116,11 @@ const renamePreset = () => {
 };
 const deletePreset = () => {
     const slot = selectedSlot();
-    if (!slot || !confirm(`Delete preset "${slot.name}"?`)) {
+    if (!slot) {
         return;
     }
-    fetch(`/slot/remove?index=${slot.index}&${+new Date()}`)
+    gbsConfirm(`Delete preset "${slot.name}"?`)
+        .then(() => fetch(`/slot/remove?index=${slot.index}&${+new Date()}`))
         .then(refreshSlots)
         .catch(() => { });
 };
@@ -3108,52 +3154,51 @@ const setSlot = (slot) => {
     GBSControl.ui.slotButtonList.forEach(toggleButtonActive(`slot-${slot}`));
     return fetch(`/slot/set?slot=${slot}&${+new Date()}`);
 };
-// preset files on the device are named /preset_<signal>.<slot>
-const signalNames = {
-    ntsc: "480i",
-    pal: "576i",
-    ntsc_480p: "480p",
-    pal_576p: "576p",
-    ntsc_720p: "720p",
-    ntsc_1080p: "1080i",
-    medium_res: "medium",
-    vga_upscale: "VGA",
-    unknown: "other",
+// null until the device has answered
+let slotInputs = null;
+const presetOutputName = (id) => {
+    if (id === 0x21 || id === 0x22) {
+        return "Pass through";
+    }
+    return (["", "1280x960", "1280x1024", "1280x720", "480p/576p", "1920x1080", "15 kHz"][id & 0x0f] || "");
 };
-let slotSignals = {};
-const fetchSlotSignals = () => fetch(`/spiffs/dir?${+new Date()}`)
+// what each preset has saved: [slot, "ntsc" or "pal", preset id]
+const fetchSlotOutputs = () => fetch(`/slot/outputs?${+new Date()}`)
     .then((response) => response.json())
-    .then((files) => {
+    .then((saved) => {
     const found = {};
-    Object.keys(signalNames).forEach((type) => {
-        (files || []).forEach((file) => {
-            const prefix = `/preset_${type}.`;
-            if (file.indexOf(prefix) === 0 && file.length === prefix.length + 1) {
-                const chr = file.slice(-1);
-                (found[chr] = found[chr] || []).push(signalNames[type]);
+    // NTSC first
+    ["ntsc", "pal"].forEach((type) => {
+        (saved || []).forEach(([chr, input, id]) => {
+            if (input === type) {
+                (found[chr] = found[chr] || []).push({
+                    label: type.toUpperCase(),
+                    output: presetOutputName(id & 0x7f),
+                });
             }
         });
     });
-    slotSignals = found;
+    slotInputs = found;
 });
 const updateSlotNames = () => {
     let used = 0;
     for (let i = 0; i < GBSControl.maxSlots; i++) {
         const el = document.querySelector(`[gbs-slot-id="${i}"]`);
         const name = GBSControl.structs.slots[i].name.replace(/\0[\s\S]*$/, "").trim();
-        const signals = slotSignals[el.getAttribute("gbs-message")];
-        const resolution = getSlotPresetName(parseInt(GBSControl.structs.slots[i].presetID, 10));
+        const inputs = slotInputs && slotInputs[el.getAttribute("gbs-message")];
         el.setAttribute("gbs-name", name);
-        el.setAttribute("gbs-meta", signals ? `${resolution}\n${signals.join(" · ")}` : "nothing saved");
+        el.setAttribute("gbs-meta", inputs
+            ? inputs.map((input) => `${input.label} ${input.output}`).join("\n")
+            : slotInputs
+                ? "nothing saved"
+                : "");
         el.hidden = isEmptySlot(name);
         used += el.hidden ? 0 : 1;
     }
     document.querySelector("[gbs-presets-empty]").hidden = used > 0;
 };
 const fetchSlotNames = () => {
-    return fetchSlotSignals()
-        .catch(() => { })
-        .then(() => fetch(`/bin/slots.bin?${+new Date()}`))
+    return fetch(`/bin/slots.bin?${+new Date()}`)
         .then((response) => response.arrayBuffer())
         .then((arrayBuffer) => {
         if (arrayBuffer.byteLength ===
@@ -3161,38 +3206,18 @@ const fetchSlotNames = () => {
             GBSControl.structs = {
                 slots: StructParser.parseStructArray(arrayBuffer, Structs, "slots"),
             };
+            // fill in the resolutions afterwards, so the page doesn't wait for them
+            fetchSlotOutputs()
+                .then(() => {
+                if (document.querySelector('[gbs-slot-id="0"]')) {
+                    updateSlotNames();
+                }
+            })
+                .catch(() => { });
             return true;
         }
         return false;
     });
-};
-const getSlotPresetName = (presetID) => {
-    switch (presetID) {
-        case 0x01:
-        case 0x011:
-            return "1280x960";
-        case 0x02:
-        case 0x012:
-            return "1280x1024";
-        case 0x03:
-        case 0x013:
-            return "1280x720";
-        case 0x05:
-        case 0x015:
-            return "1920x1080";
-        case 0x06:
-        case 0x016:
-            return "DOWNSCALE";
-        case 0x04:
-            return "720x480";
-        case 0x14:
-            return "768x576";
-        case 0x21: // bypass 1
-        case 0x22: // bypass 2
-            return "BYPASS";
-        default:
-            return "CUSTOM";
-    }
 };
 const fetchSlotNamesErrorRetry = () => {
     setTimeout(fetchSlotNamesAndInit, 1000);
@@ -3210,7 +3235,7 @@ const fetchSlotNamesAndInit = () => {
             updateSlotNames();
             createWebSocket();
             createIntervalChecks();
-            setTimeout(hideLoading, 1000);
+            setTimeout(hideLoading, 300);
         });
     }, fetchSlotNamesErrorRetry)
         .catch(fetchSlotNamesErrorRetry);
@@ -3739,7 +3764,16 @@ const gbsPromptPromise = {
     resolve: null,
     reject: null,
 };
+// the prompt window without the text field
+const gbsConfirm = (text) => {
+    const answer = gbsPrompt(text);
+    document.querySelector("[gbs-prompt-field]").setAttribute("hidden", "");
+    document.querySelector("[gbs-prompt-icon]").textContent = "help_outline";
+    return answer;
+};
 const gbsPrompt = (text, defaultValue = "") => {
+    document.querySelector("[gbs-prompt-field]").removeAttribute("hidden");
+    document.querySelector("[gbs-prompt-icon]").textContent = "keyboard";
     GBSControl.ui.promptContent.textContent = text;
     GBSControl.ui.prompt.removeAttribute("hidden");
     GBSControl.ui.promptInput.value = defaultValue;
@@ -3791,9 +3825,6 @@ const initTheme = () => {
     const mono = saved === COLOR_MONO || saved === "#ebebeb";
     applyTheme(mono ? COLOR_MONO : COLOR_ORANGE);
 };
-const changeSaturation = (direction) => {
-    fetch(`/config?sat=${direction}&t=${Date.now()}`);
-};
 // resolution plus refresh rate; info.hz is in hundredths, 0 while unknown
 const outputText = (info) => {
     if (info.output === "Pass through") {
@@ -3826,6 +3857,10 @@ const showInfo = (info) => {
         heap: `${(totalRam - info.heap / 1024).toFixed(1)} / ${totalRam} KB used`,
         up: `${Math.floor(minutes / 60)} h ${minutes % 60} min`,
     };
+    // highlighted: this preset is on screen, unchanged since it was loaded or saved
+    document.querySelectorAll('[gbs-role="slot"]').forEach((slot) => {
+        slot.toggleAttribute("gbs-loaded", slot.getAttribute("gbs-message") === info.loaded);
+    });
     Object.keys(text).forEach((key) => {
         document.querySelectorAll(`[gbs-info="${key}"]`).forEach((element) => {
             element.textContent = text[key];

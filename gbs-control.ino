@@ -221,10 +221,10 @@ struct userOptions *uopt = &uopts;
 const uint8_t lossDelaySeconds[] = {1, 3, 5, 10, 40};
 // set by the web handler, applied in loop()
 volatile bool configSavePending = false;
-volatile int8_t saturationSteps = 0;
 volatile unsigned long infoRequestedAt = 0; // last time the web UI asked for /info
 volatile uint8_t devStates = 0;             // which advanced options are on
 volatile uint16_t outputHzX100 = 0;         // measured output refresh rate, 0 = unknown
+volatile char loadedPreset = 0;             // slot on screen and unchanged, 0 = none
 struct adcOptions adcopts;
 struct adcOptions *adco = &adcopts;
 
@@ -4111,6 +4111,8 @@ void applyPresets(uint8_t result)
         }
     }
 
+    loadedPreset = 0; // set again if a saved preset gets loaded
+
     boolean waitExtra = 0;
     if (rto->outModeHdBypass || rto->videoStandardInput == 15 || rto->videoStandardInput == 0) {
         waitExtra = 1;
@@ -7890,12 +7892,6 @@ void handleWebConfig()
 {
     updateDevStates();
     updateOutputRate();
-    if (saturationSteps != 0) {
-        int8_t steps = saturationSteps;
-        saturationSteps = 0;
-        GBS::VDS_UCOS_GAIN::write(GBS::VDS_UCOS_GAIN::read() + steps);
-        GBS::VDS_VCOS_GAIN::write(GBS::VDS_VCOS_GAIN::read() + steps);
-    }
     if (configSavePending) {
         configSavePending = false;
         saveUserPrefs();
@@ -7975,6 +7971,9 @@ void loop()
             }
         }
         myLog("serial", serialCommand);
+        if (strchr("+-*/zh0145678KnaA.oTF", serialCommand)) {
+            loadedPreset = 0;
+        }
 
         switch (serialCommand) {
             case ' ':
@@ -9100,7 +9099,20 @@ void loop()
 void handleType2Command(char argument)
 {
     myLog("user", argument);
+    if (strchr("ABCDnoZTNMQHPSUEzlIJ", argument)) {
+        loadedPreset = 0;
+    }
     switch (argument) {
+        case 'I':   // color saturation up
+        case 'J': { // and down
+            int step = argument == 'I' ? 3 : -3;
+            GBS::VDS_UCOS_GAIN::write(constrain(GBS::VDS_UCOS_GAIN::read() + step, 0, 255));
+            GBS::VDS_VCOS_GAIN::write(constrain(GBS::VDS_VCOS_GAIN::read() + step, 0, 255));
+            SerialM.print(F("Color: "));
+            SerialM.print(GBS::VDS_UCOS_GAIN::read());
+            SerialM.print(F(" / "));
+            SerialM.println(GBS::VDS_VCOS_GAIN::read());
+        } break;
         case 'j':
             uopt->statusLed = !uopt->statusLed;
             if (!uopt->statusLed) {
@@ -9907,9 +9919,6 @@ void startWebserver()
                 configSavePending = true;
             }
         }
-        if (request->hasParam("sat")) {
-            saturationSteps += request->getParam("sat")->value().toInt() > 0 ? 1 : -1;
-        }
         request->send(200, "application/json", "true");
     });
 
@@ -9958,15 +9967,17 @@ void startWebserver()
 
         IPAddress ip = WiFi.status() == WL_CONNECTED ? WiFi.localIP() : WiFi.softAPIP();
 
-        char json[480];
+        char loaded[2] = {rto->sourceDisconnected ? '\0' : (char)loadedPreset, '\0'};
+
+        char json[500];
         snprintf(json, sizeof(json),
                  "{\"input\":\"%s\",\"signal\":\"%s\",\"output\":\"%s\",\"lock\":%d,"
                  "\"gen\":%d,\"ota\":%d,\"delay\":%d,\"rssi\":%d,\"heap\":%u,\"up\":%lu,"
-                 "\"dev\":%d,\"hz\":%u,\"ip\":\"%u.%u.%u.%u\",\"build\":\"%s\"}",
+                 "\"dev\":%d,\"hz\":%u,\"ip\":\"%u.%u.%u.%u\",\"loaded\":\"%s\",\"build\":\"%s\"}",
                  input, signal, output, uopt->frameTimeLockMethod, clockGen,
                  rto->allowUpdatesOTA ? 1 : 0, uopt->lossDelay, rssi,
                  ESP.getFreeHeap(), millis() / 1000, devStates,
-                 outputHzX100, ip[0], ip[1], ip[2], ip[3], __DATE__);
+                 outputHzX100, ip[0], ip[1], ip[2], ip[3], loaded, __DATE__);
         request->send(200, "application/json", json);
     });
 
@@ -10026,6 +10037,9 @@ void startWebserver()
                 file = SPIFFS.open(SLOTS_FILE, "w");
                 file.write((byte *)&slotsObject, sizeof(slotsObject));
                 file.close();
+                if (loadedPreset == slotIndexMap[index]) {
+                    loadedPreset = 0;
+                }
                 result = true;
             }
         }
@@ -10063,6 +10077,44 @@ void startWebserver()
         } else {
             request->send(200, "application/json", "false");
         }
+    });
+
+    // output resolution of every saved NTSC and PAL preset: [["A","pal",130],...]
+    server.on("/slot/outputs", HTTP_GET, [](AsyncWebServerRequest *request) {
+        if (ESP.getFreeHeap() <= 10000) {
+            request->send(200, "application/json", "false");
+            return;
+        }
+        String output = "[";
+        Dir dir = SPIFFS.openDir("/");
+        while (dir.next()) {
+            String name = dir.fileName();
+            const char *input = name.startsWith("/preset_ntsc.") ? "ntsc" :
+                                name.startsWith("/preset_pal.") ? "pal" : NULL;
+            if (!input) {
+                continue;
+            }
+            // one value per line; the preset id is the 92nd
+            static char buffer[640];
+            File file = dir.openFile("r");
+            size_t length = file.read((uint8_t *)buffer, sizeof(buffer) - 1);
+            file.close();
+            buffer[length] = 0;
+            const char *value = buffer;
+            for (uint8_t i = 0; i < 91 && value; i++) {
+                value = strchr(value, ',');
+                value = value ? value + 1 : NULL;
+            }
+            if (value) {
+                char entry[24];
+                snprintf(entry, sizeof(entry), "%s[\"%c\",\"%s\",%d]", output.length() > 1 ? "," : "",
+                         name[name.length() - 1], input, atoi(value));
+                output += entry;
+            }
+            ESP.wdtFeed();
+        }
+        output += "]";
+        request->send(200, "application/json", output);
     });
 
     server.on("/spiffs/dir", HTTP_GET, [](AsyncWebServerRequest *request) {
@@ -10249,6 +10301,7 @@ const uint8_t *loadPresetFromSPIFFS(byte forVideoMode)
             return ntsc_240p;
     } else {
         SerialM.println(f.name());
+        loadedPreset = (char)slot;
         s = f.readStringUntil('}');
         f.close();
     }
@@ -10378,6 +10431,7 @@ void savePresetToSPIFFS()
         f.println("};");
         SerialM.print(F("preset saved as: "));
         SerialM.println(f.name());
+        loadedPreset = (char)slot;
         f.close();
     }
 }

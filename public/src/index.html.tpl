@@ -15,8 +15,21 @@
       name="viewport"
       content="viewport-fit=cover, user-scalable=no, width=device-width, initial-scale=1, maximum-scale=1"
     />
+    <script>
+      // apply a saved monochrome setting before anything is drawn
+      try {
+        var saved = localStorage.getItem("gbs-color");
+        if (saved === "#cdcdcd" || saved === "#ebebeb") {
+          var style = document.documentElement.style;
+          style.setProperty("--color-primary", "#cdcdcd");
+          style.setProperty("--color-primary-rgba", "205, 205, 205");
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body tabindex="0" class="gbs-output-hide">
+    <!-- first in the page, so it covers everything while the rest arrives -->
+    <div class="gbs-loader"></div>
     <div class="gbs-container">
       <div class="gbs-menu">
         <svg
@@ -115,12 +128,7 @@
             </legend>
             <!-- prettier-ignore -->
             <ul class="gbs-help">
-              <li>Check Input shows what your console sends (PS2 with component cables: Component).</li>
-              <li>Pick an Output your monitor handles well. 1280x1024 suits 50 Hz (PAL), 1280x960 suits 60 Hz (NTSC).</li>
-              <li>"Out of range" or a blank screen with a PAL source: turn on Force PAL 50Hz to 60Hz (Settings tab).</li>
-              <li>Wrong position or size: use Picture Control.</li>
-              <li>Too dark or washed out: set ADC Gain first, then Picture Color (Filters tab).</li>
-              <li>Once it looks right, save it to a preset slot.</li>
+              <li>What the GBS is receiving and what it is sending to your display, with the refresh rate.</li>
             </ul>
             <dl>
               <dt>Input</dt><dd gbs-info="input">-</dd>
@@ -228,18 +236,16 @@
             <!-- prettier-ignore -->
             <ul class="gbs-help">
               <li>New preset saves the current settings under a new name.</li>
+              <li>The highlighted preset is the one on screen. The highlight goes away once you change the picture.</li>
               <li>Tap a preset to select it, then load, save over it, rename or delete it.</li>
-              <li>The small text shows which signals it has settings for. PS2 games use 576i (PAL) or 480i (NTSC), some also 480p. To add one, switch to that signal, select the same preset and save.</li>
+              <li>The small text shows the output saved for each input: PAL (576i), NTSC (480i), 480p and so on. To add one, switch to that input, select the preset and save to it.</li>
               <li>The selected preset is also the one used at startup.</li>
             </ul>
             <div class="gbs-presets" gbs-slot-html></div>
             <div class="gbs-presets__empty" gbs-presets-empty hidden>No presets yet. Set up your picture, then tap new preset.</div>
             <div class="gbs-flex">
               <button
-                class="gbs-button gbs-button__control-action"
-                active
-                gbs-element-ref="buttonLoadCustomPreset"
-                gbs-role="preset"
+                class="gbs-button gbs-button__control-action gbs-button__secondary"
                 onclick="loadPreset()"
               >
                 <div class="gbs-icon">play_arrow</div>
@@ -249,8 +255,8 @@
                 class="gbs-button gbs-button__control-action gbs-button__secondary"
                 onclick="savePreset()"
               >
-                <div class="gbs-icon">fiber_manual_record</div>
-                <div>save preset</div>
+                <svg class="gbs-floppy" viewBox="0 0 24 24"><path d="M17 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7l-4-4zm-5 16a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm3-10H5V5h10v4z" /></svg>
+                <div>save to preset</div>
               </button>
             </div>
             <div class="gbs-flex">
@@ -703,11 +709,21 @@
               </button>
             </div>
             <div class="gbs-flex">
-              <button class="gbs-button gbs-button__control" onclick="changeSaturation(-1)">
+              <button
+                gbs-message="J"
+                gbs-message-type="user"
+                gbs-click="repeat"
+                class="gbs-button gbs-button__control"
+              >
                 <div class="gbs-icon">remove_circle_outline</div>
                 <div>color</div>
               </button>
-              <button class="gbs-button gbs-button__control" onclick="changeSaturation(1)">
+              <button
+                gbs-message="I"
+                gbs-message-type="user"
+                gbs-click="repeat"
+                class="gbs-button gbs-button__control"
+              >
                 <div class="gbs-icon">add_circle_outline</div>
                 <div>color</div>
               </button>
@@ -1446,10 +1462,10 @@
         <section name="prompt" hidden>
           <fieldset class="gbs-fieldset">
             <legend class="gbs-fieldset__legend">
-              <div class="gbs-icon">keyboard</div>
+              <div class="gbs-icon" gbs-prompt-icon>keyboard</div>
               <div gbs-prompt-content>Prompt</div>
             </legend>
-            <div class="gbs-flex gbs-margin__bottom--16">
+            <div class="gbs-flex gbs-margin__bottom--16" gbs-prompt-field>
               <input
                 class="gbs-button"
                 type="text"
@@ -1512,7 +1528,6 @@
           </fieldset>
         </div>
       </div>
-      <div class="gbs-loader"></div>
     </div>
     <div class="gbs-wifi-warning" id="websocketWarning">
       <strong>Controller connection lost</strong>
