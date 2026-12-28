@@ -101,8 +101,6 @@ const GBSControl = {
     ui: {
         backupButton: null,
         backupInput: null,
-        customSlotFilters: null,
-        developerSwitch: null,
         loader: null,
         outputClear: null,
         presetButtonList: null,
@@ -301,6 +299,15 @@ const createWebSocket = () => {
                             button.parentElement.toggleAttribute("disabled", !detected && !disabledByUser);
                             break;
                         }
+                        case "statusLed": {
+                            const statusOn = (optionByte2 & 0x20) === 0x20;
+                            toggleMethod(button, statusOn);
+                            // without the status LED the persistent option does nothing
+                            document
+                                .querySelector('[gbs-toggle-switch="ledAutoOff"]')
+                                .parentElement.toggleAttribute("disabled", !statusOn);
+                            break;
+                        }
                         case "ledAutoOff":
                             // "persistent LED" is the opposite of the stored "turn it off" setting
                             toggleMethod(button, (optionByte2 & 0x08) == 0);
@@ -356,55 +363,71 @@ const loadUser = (link) => {
     return fetch(`http://${GBSControl.serverIP}/uc?${link}&nocache=${new Date().getTime()}`);
 };
 /** SLOT management */
-const savePreset = () => {
-    const currentSlot = document.querySelector('[gbs-role="slot"][active]');
-    if (!currentSlot) {
+const selectedSlot = () => {
+    const slot = document.querySelector('[gbs-role="slot"][active]:not([hidden])');
+    return slot
+        ? {
+            index: slot.getAttribute("gbs-slot-id"),
+            chr: slot.getAttribute("gbs-message"),
+            name: slot.getAttribute("gbs-name"),
+        }
+        : null;
+};
+const isEmptySlot = (name) => !name.trim() || name.trim() === "Empty";
+const refreshSlots = () => fetchSlotNames().then((success) => {
+    if (success) {
+        updateSlotNames();
+    }
+});
+// select the slot, store its details, then let the device write the settings
+const writePreset = (index, chr, name) => setSlot(chr)
+    .then(() => fetch(`/slot/save?index=${index}&name=${encodeURIComponent(name)}&${+new Date()}`))
+    .then(() => loadUser("4"))
+    .then(() => setTimeout(refreshSlots, 1500));
+const askName = (suggestion) => gbsPrompt("Preset name", suggestion).then((name) => {
+    const trimmed = (name || "").trim().substring(0, 24);
+    return isEmptySlot(trimmed) ? Promise.reject() : trimmed;
+});
+const newPreset = () => {
+    const slots = nodelistToArray(document.querySelectorAll('[gbs-role="slot"]'));
+    const free = slots.filter((slot) => isEmptySlot(slot.getAttribute("gbs-name")))[0];
+    if (!free) {
+        gbsAlert("All preset slots are in use. Delete one first.").catch(() => { });
         return;
     }
-    const key = currentSlot.getAttribute("gbs-element-ref");
-    const currentIndex = currentSlot.getAttribute("gbs-slot-id");
-    gbsPrompt("Assign a slot name", GBSControl.structs.slots[currentIndex].name || key)
-        .then((currentName) => {
-        if (currentName && currentName.trim() !== "Empty") {
-            currentSlot.setAttribute("gbs-name", currentName);
-            fetch(`/slot/save?index=${currentIndex}&name=${currentName.substring(0, 24)}&${+new Date()}`).then(() => {
-                loadUser("4").then(() => {
-                    setTimeout(() => {
-                        fetchSlotNames().then((success) => {
-                            if (success) {
-                                updateSlotNames();
-                            }
-                        });
-                    }, 500);
-                });
-            });
-        }
-    })
+    askName(`Preset ${slots.length - slots.filter((s) => s.hidden).length + 1}`)
+        .then((name) => writePreset(free.getAttribute("gbs-slot-id"), free.getAttribute("gbs-message"), name))
+        .catch(() => { });
+};
+const savePreset = () => {
+    const slot = selectedSlot();
+    if (!slot || !confirm(`Save the current settings to "${slot.name}"?`)) {
+        return;
+    }
+    writePreset(slot.index, slot.chr, slot.name);
+};
+const renamePreset = () => {
+    const slot = selectedSlot();
+    if (!slot) {
+        return;
+    }
+    askName(slot.name)
+        .then((name) => fetch(`/slot/rename?index=${slot.index}&name=${encodeURIComponent(name)}&${+new Date()}`).then(refreshSlots))
         .catch(() => { });
 };
 const deletePreset = () => {
-    const slot = document.querySelector('[gbs-role="slot"][active]');
-    const name = slot && slot.getAttribute("gbs-name");
-    if (!name || name.trim() === "Empty" || !confirm(`Delete preset "${name}"?`)) {
+    const slot = selectedSlot();
+    if (!slot || !confirm(`Delete preset "${slot.name}"?`)) {
         return;
     }
-    // the firmware deletes the selected slot and moves later ones up
-    fetch(`/slot/remove?1&${+new Date()}`)
-        .then(() => fetchSlotNames())
-        .then((success) => {
-        if (success) {
-            updateSlotNames();
-        }
-    });
+    fetch(`/slot/remove?index=${slot.index}&${+new Date()}`)
+        .then(refreshSlots)
+        .catch(() => { });
 };
 const loadPreset = () => {
-    loadUser("3").then(() => {
-        if (GBSStorage.read("customSlotFilters") === true) {
-            setTimeout(() => {
-                fetch(`/gbs/restore-filters?${+new Date()}`);
-            }, 250);
-        }
-    });
+    if (selectedSlot()) {
+        loadUser("3");
+    }
 };
 const getSlotsHTML = () => {
     // prettier-ignore
@@ -427,17 +450,56 @@ const getSlotsHTML = () => {
     }).join('');
 };
 const setSlot = (slot) => {
-    fetch(`/slot/set?slot=${slot}&${+new Date()}`);
+    // highlight right away, so a quick save or delete acts on the tapped preset
+    GBSControl.ui.slotButtonList.forEach(toggleButtonActive(`slot-${slot}`));
+    return fetch(`/slot/set?slot=${slot}&${+new Date()}`);
 };
+// preset files on the device are named /preset_<signal>.<slot>
+const signalNames = {
+    ntsc: "480i",
+    pal: "576i",
+    ntsc_480p: "480p",
+    pal_576p: "576p",
+    ntsc_720p: "720p",
+    ntsc_1080p: "1080i",
+    medium_res: "medium",
+    vga_upscale: "VGA",
+    unknown: "other",
+};
+let slotSignals = {};
+const fetchSlotSignals = () => fetch(`/spiffs/dir?${+new Date()}`)
+    .then((response) => response.json())
+    .then((files) => {
+    const found = {};
+    Object.keys(signalNames).forEach((type) => {
+        (files || []).forEach((file) => {
+            const prefix = `/preset_${type}.`;
+            if (file.indexOf(prefix) === 0 && file.length === prefix.length + 1) {
+                const chr = file.slice(-1);
+                (found[chr] = found[chr] || []).push(signalNames[type]);
+            }
+        });
+    });
+    slotSignals = found;
+});
 const updateSlotNames = () => {
+    let used = 0;
     for (let i = 0; i < GBSControl.maxSlots; i++) {
         const el = document.querySelector(`[gbs-slot-id="${i}"]`);
-        el.setAttribute("gbs-name", GBSControl.structs.slots[i].name);
-        el.setAttribute("gbs-meta", getSlotPresetName(parseInt(GBSControl.structs.slots[i].presetID, 10)));
+        const name = GBSControl.structs.slots[i].name.replace(/\0[\s\S]*$/, "").trim();
+        const signals = slotSignals[el.getAttribute("gbs-message")];
+        const resolution = getSlotPresetName(parseInt(GBSControl.structs.slots[i].presetID, 10));
+        el.setAttribute("gbs-name", name);
+        el.setAttribute("gbs-meta", signals ? `${resolution}\n${signals.join(" · ")}` : "nothing saved");
+        el.hidden = isEmptySlot(name);
+        used += el.hidden ? 0 : 1;
     }
+    document.querySelector("[gbs-presets-empty]").hidden = used > 0;
 };
 const fetchSlotNames = () => {
-    return fetch(`/bin/slots.bin?${+new Date()}`)
+    return fetchSlotSignals()
+        .catch(() => { })
+        .then(() => fetch(`/bin/slots.bin?${+new Date()}`))
         .then((response) => response.arrayBuffer())
         .then((arrayBuffer) => {
         if (arrayBuffer.byteLength ===
@@ -502,54 +564,11 @@ const fetchSlotNamesAndInit = () => {
 /** Promises */
 const serial = (funcs) => funcs.reduce((promise, func) => promise.then((result) => func().then(Array.prototype.concat.bind(result))), Promise.resolve([]));
 /** helpers */
-const toggleHelp = () => {
-    let help = GBSStorage.read("help") || false;
-    GBSStorage.write("help", !help);
-    updateHelp(!help);
-};
-const toggleDeveloperMode = () => {
-    const developerMode = GBSStorage.read("developerMode") || false;
-    GBSStorage.write("developerMode", !developerMode);
-    updateDeveloperMode(!developerMode);
-};
-const toggleCustomSlotFilters = () => {
-    const customSlotFilters = GBSStorage.read("customSlotFilters");
-    GBSStorage.write("customSlotFilters", !customSlotFilters);
-    updateCustomSlotFilters(!customSlotFilters);
-};
-const updateHelp = (help) => {
-    if (help) {
-        document.body.classList.remove("gbs-help-hide");
-    }
-    else {
-        document.body.classList.add("gbs-help-hide");
-    }
-};
-const updateDeveloperMode = (developerMode) => {
-    const el = document.querySelector('[gbs-section="developer"]');
-    if (developerMode) {
-        el.removeAttribute("hidden");
-        GBSControl.ui.developerSwitch.setAttribute("active", "");
-        document.body.classList.remove("gbs-output-hide");
-    }
-    else {
-        el.setAttribute("hidden", "");
-        GBSControl.ui.developerSwitch.removeAttribute("active");
-        document.body.classList.add("gbs-output-hide");
-    }
-    GBSControl.ui.developerSwitch.querySelector(".gbs-icon").innerText = developerMode ? "toggle_on" : "toggle_off";
+const updateConsole = (visible) => {
+    document.body.classList.toggle("gbs-output-hide", !visible);
     document
         .querySelector("[gbs-output-toggle]")
-        .toggleAttribute("active", developerMode);
-};
-const updateCustomSlotFilters = (customFilters = GBSStorage.read("customSlotFilters") === true) => {
-    if (customFilters) {
-        GBSControl.ui.customSlotFilters.setAttribute("active", "");
-    }
-    else {
-        GBSControl.ui.customSlotFilters.removeAttribute("active");
-    }
-    GBSControl.ui.customSlotFilters.querySelector(".gbs-icon").innerText = customFilters ? "toggle_on" : "toggle_off";
+        .toggleAttribute("active", visible);
 };
 const GBSStorage = {
     lsObject: {},
@@ -757,9 +776,9 @@ const wifiConnect = () => {
         method: "POST",
         body: formData,
     }).then(() => {
-        gbsAlert(`GBSControl will restart and will connect to ${ssid}. Please wait some seconds then press OK`)
+        gbsAlert(`GBSC will restart and will connect to ${ssid}. Please wait some seconds then press OK`)
             .then(() => {
-            window.location.href = "http://gbscontrol.local/";
+            window.location.href = "http://gbsc.local/";
         })
             .catch(() => { });
     });
@@ -822,7 +841,7 @@ const wifiSetAPMode = () => {
         method: "POST",
         body: formData,
     }).then(() => {
-        gbsAlert("Switching to AP mode. Please connect to gbscontrol SSID and then click OK")
+        gbsAlert("Switching to AP mode. Please connect to GBSC SSID and then click OK")
             .then(() => {
             window.location.href = "http://192.168.4.1";
         })
@@ -907,9 +926,11 @@ const initClearButton = () => {
 const initOutputToggle = () => {
     const button = document.querySelector("[gbs-output-toggle]");
     button.addEventListener("click", () => {
-        document.body.classList.toggle("gbs-output-hide");
-        button.toggleAttribute("active", !document.body.classList.contains("gbs-output-hide"));
+        const visible = document.body.classList.contains("gbs-output-hide");
+        GBSStorage.write("console", visible);
+        updateConsole(visible);
     });
+    updateConsole(GBSStorage.read("console") === true);
 };
 const initControlMobileKeys = () => {
     const controls = document.querySelectorAll("[gbs-control-target]");
@@ -929,8 +950,10 @@ const initControlMobileKeys = () => {
     });
 };
 const initLegendHelpers = () => {
-    nodelistToArray(document.querySelectorAll(".gbs-fieldset__legend--help")).forEach((e) => {
-        e.addEventListener("click", toggleHelp);
+    nodelistToArray(document.querySelectorAll(".gbs-fieldset__legend--help")).forEach((legend) => {
+        legend.addEventListener("click", () => {
+            legend.closest("fieldset").toggleAttribute("gbs-help-open");
+        });
     });
 };
 const initUnloadListener = () => {
@@ -971,8 +994,6 @@ const initUIElements = () => {
         slotContainer: document.querySelector("[gbs-slot-html]"),
         backupButton: document.querySelector(".gbs-backup-button"),
         backupInput: document.querySelector(".gbs-backup-input"),
-        developerSwitch: document.querySelector("[gbs-dev-switch]"),
-        customSlotFilters: document.querySelector("[gbs-slot-custom-filters]"),
         alert: document.querySelector('section[name="alert"]'),
         alertOk: document.querySelector("[gbs-alert-ok]"),
         alertContent: document.querySelector("[gbs-alert-content]"),
@@ -997,8 +1018,6 @@ const initGeneralListeners = () => {
     GBSControl.ui.wifiConnectButton.addEventListener("click", wifiConnect);
     GBSControl.ui.wifiApButton.addEventListener("click", wifiSetAPMode);
     GBSControl.ui.wifiStaButton.addEventListener("click", wifiScanSSID);
-    GBSControl.ui.developerSwitch.addEventListener("click", toggleDeveloperMode);
-    GBSControl.ui.customSlotFilters.addEventListener("click", toggleCustomSlotFilters);
     GBSControl.ui.alertOk.addEventListener("click", () => {
         GBSControl.ui.alert.setAttribute("hidden", "");
         gbsAlertPromise.resolve();
@@ -1032,24 +1051,6 @@ const initGeneralListeners = () => {
             gbsPromptPromise.reject();
         }
     });
-};
-const initDeveloperMode = () => {
-    const devMode = GBSStorage.read("developerMode");
-    if (devMode === undefined) {
-        GBSStorage.write("developerMode", false);
-        updateDeveloperMode(false);
-    }
-    else {
-        updateDeveloperMode(devMode);
-    }
-};
-const initHelp = () => {
-    let help = GBSStorage.read("help");
-    if (help === undefined) {
-        help = false;
-        GBSStorage.write("help", help);
-    }
-    updateHelp(help);
 };
 const gbsAlertPromise = {
     resolve: null,
@@ -1095,7 +1096,6 @@ const gbsPrompt = (text, defaultValue = "") => {
     });
 };
 const initUI = () => {
-    updateCustomSlotFilters();
     initGeneralListeners();
     updateViewPort();
     initSlotButtons();
@@ -1106,8 +1106,6 @@ const initUI = () => {
     initOutputToggle();
     initControlMobileKeys();
     initUnloadListener();
-    initDeveloperMode();
-    initHelp();
 };
 const COLOR_ORANGE = "#e8792b";
 const COLOR_MONO = "#cdcdcd"; // rgb(205, 205, 205)
@@ -1148,9 +1146,12 @@ const outputText = (info) => {
         const source = info.signal.match(/\d+ Hz/); // same rate as the input
         return source ? `${info.output}, ${source[0]}` : info.output;
     }
-    return info.hz
-        ? `${info.output}, ${Number((info.hz / 100).toFixed(2))} Hz`
-        : info.output;
+    if (info.output === "-") {
+        return "-";
+    }
+    // keep the "Hz" part in place while it is still being measured
+    const rate = info.hz ? (info.hz / 100).toFixed(2) : "--";
+    return `${info.output}, ${rate} Hz`;
 };
 const showInfo = (info) => {
     const minutes = Math.floor(info.up / 60);
@@ -1160,7 +1161,7 @@ const showInfo = (info) => {
     const pad = (value) => `0${value}`.slice(-2);
     const totalRam = 80; // KB of data RAM in the ESP8266
     const text = {
-        input: info.input === "-" ? info.signal : `${info.input}, ${info.signal}`,
+        input: info.input === "-" ? "-" : `${info.input}, ${info.signal}`,
         output: outputText(info),
         ip: info.ip,
         firmware: `GBSC-${year}${pad(monthNumber)}${pad(day)}`,

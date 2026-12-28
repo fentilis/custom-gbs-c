@@ -567,7 +567,7 @@ section[name="alert"] {
   white-space: pre-line;
 }
 
-.gbs-help-hide .gbs-help {
+fieldset:not([gbs-help-open]) .gbs-help {
   display: none;
 }
 
@@ -946,7 +946,6 @@ tr[active] .gbs-rocker::after {
   }
 
   body:not(.gbs-output-hide) .gbs-output {
-    border-left: 1px solid rgba(var(--color-primary-rgba), 0.2);
     border-radius: 0 6px 6px 0;
     box-sizing: border-box;
     height: calc(100vh - 64px);
@@ -971,7 +970,7 @@ tr[active] .gbs-rocker::after {
 }
 
 /* gap before the settings that are not part of deinterlacing */
-.gbs-preferences tr[gbs-dev-switch] td {
+.gbs-preferences tr[gbs-mono] td {
   padding-top: 28px;
 }
 
@@ -1084,6 +1083,51 @@ tr[active] .gbs-rocker::after {
 }
 
 /* that row has extra space above it, so the knob moves down with the track */
-.gbs-preferences tr[gbs-dev-switch] td.gbs-rocker::after {
+.gbs-preferences tr[gbs-mono] td.gbs-rocker::after {
   top: calc(50% + 13.5px);
+}
+
+/* explanations under a sub-heading look like all the others */
+.gbs-preferences__child .gbs-help {
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.gbs-svg {
+  fill: none;
+  height: 24px;
+  margin-right: 8px;
+  pointer-events: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+  vertical-align: middle;
+  width: 24px;
+}
+
+.gbs-button .gbs-svg {
+  margin-right: 0;
+}
+
+.gbs-fieldset__legend .gbs-wrench {
+  margin-right: 8px;
+}
+
+.gbs-button__slot[hidden],
+.gbs-presets__empty[hidden] {
+  display: none;
+}
+
+.gbs-button__slot::after {
+  line-height: 14px;
+  text-align: right;
+  white-space: pre;
+}
+
+.gbs-presets__empty {
+  color: var(--color-text-muted);
+  font-size: 14px;
+  padding: 12px;
+  text-align: center;
 }

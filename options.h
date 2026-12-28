@@ -16,7 +16,8 @@ enum PresetPreference : uint8_t {
 struct userOptions
 {
     uint8_t ledAutoOff;
-    uint8_t lossDelay; // index into lossDelaySeconds
+    uint8_t lossDelay;
+    uint8_t statusLed; // index into lossDelaySeconds
     // 0 - normal, 1 - x480/x576, 2 - customized, 3 - 1280x720, 4 - 1280x1024, 5 - 1920x1080,
     // 6 - downscale, 10 - bypass
     PresetPreference presetPreference;

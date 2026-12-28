@@ -16,7 +16,7 @@
       content="viewport-fit=cover, user-scalable=no, width=device-width, initial-scale=1, maximum-scale=1"
     />
   </head>
-  <body tabindex="0" class="gbs-help-hide gbs-output-hide">
+  <body tabindex="0" class="gbs-output-hide">
     <div class="gbs-container">
       <div class="gbs-menu">
         <svg
@@ -92,7 +92,6 @@
         <button
           gbs-section="developer"
           class="gbs-button gbs-button__menu gbs-icon"
-          hidden
         >
           <svg class="gbs-wrench" viewBox="0 0 24 24">
             <path d="M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.400-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.100.9 10.1 2.9 12.1c1.900 1.9 4.600 2.400 6.900 1.500l9.100 9.100c.4.400 1 .4 1.4 0l2.300-2.300c.5-.4.5-1.1.1-1.4z" />
@@ -111,7 +110,7 @@
         <section name="presets">
           <fieldset class="gbs-fieldset gbs-info">
             <legend class="gbs-fieldset__legend gbs-fieldset__legend--help">
-              <div class="gbs-icon">tv</div>
+              <svg class="gbs-svg" viewBox="0 0 24 24"><path d="M3 10v4M6.5 7v10M10 10v5M13.5 3v18M17 8v7M20.5 11v2" /></svg>
               <div>Signal</div>
             </legend>
             <!-- prettier-ignore -->
@@ -228,10 +227,13 @@
             </legend>
             <!-- prettier-ignore -->
             <ul class="gbs-help">
-              <li>If you want to save your customizations, first select a slot for your new preset, then save to or load from that slot.</li>
-              <li>Selecting a slot also makes it the new startup preset.</li>
+              <li>New preset saves the current settings under a new name.</li>
+              <li>Tap a preset to select it, then load, save over it, rename or delete it.</li>
+              <li>The small text shows which signals it has settings for. PS2 games use 576i (PAL) or 480i (NTSC), some also 480p. To add one, switch to that signal, select the same preset and save.</li>
+              <li>The selected preset is also the one used at startup.</li>
             </ul>
             <div class="gbs-presets" gbs-slot-html></div>
+            <div class="gbs-presets__empty" gbs-presets-empty hidden>No presets yet. Set up your picture, then tap new preset.</div>
             <div class="gbs-flex">
               <button
                 class="gbs-button gbs-button__control-action"
@@ -246,12 +248,28 @@
               <button
                 class="gbs-button gbs-button__control-action gbs-button__secondary"
                 onclick="savePreset()"
-                >
+              >
                 <div class="gbs-icon">fiber_manual_record</div>
                 <div>save preset</div>
               </button>
+            </div>
+            <div class="gbs-flex">
               <button
-                class="gbs-button gbs-button__control-action"
+                class="gbs-button gbs-button__control-action gbs-button__secondary"
+                onclick="newPreset()"
+              >
+                <div class="gbs-icon">add_circle_outline</div>
+                <div>new preset</div>
+              </button>
+              <button
+                class="gbs-button gbs-button__control-action gbs-button__secondary"
+                onclick="renamePreset()"
+              >
+                <div class="gbs-icon">edit</div>
+                <div>edit name</div>
+              </button>
+              <button
+                class="gbs-button gbs-button__control-action gbs-button__secondary"
                 onclick="deletePreset()"
               >
                 <div class="gbs-icon">delete_outline</div>
@@ -836,7 +854,23 @@
               </tr>
               <tr>
                 <td>
-                  Persistent status LED
+                  Status LED
+                  <!-- prettier-ignore -->
+                  <ul class="gbs-help">
+                    <li>When off, the blue LED never lights up.</li>
+                  </ul>
+                </td>
+                <td
+                  class="gbs-icon gbs-rocker"
+                  gbs-toggle-switch="statusLed"
+                  gbs-message="j"
+                  gbs-message-type="user"
+                  gbs-click="normal"
+                >toggle_off</td>
+              </tr>
+              <tr>
+                <td>
+                  Persistent LED
                   <!-- prettier-ignore -->
                   <ul class="gbs-help">
                     <li>Keeps the blue LED lit. When off, the LED goes dark after 5 seconds of stable signal.</li>
@@ -964,27 +998,6 @@
                   toggle_off
                 </td>
               </tr>
-              <tr gbs-dev-switch>
-                <td>
-                  Developer Mode
-                  <!-- prettier-ignore -->
-                  <ul class="gbs-help">
-                    <li>Shows the Advanced Options tab with various debugging tools</li>
-                  </ul>
-                </td>
-                <td class="gbs-icon gbs-rocker">toggle_off</td>
-              </tr>
-              <tr gbs-slot-custom-filters>
-                <td>
-                  Save Filtering Per Slot
-                  <!-- prettier-ignore -->
-                  <ul class="gbs-help">
-                    <li>When enabled, saved slots recover their own filter preferences.</li>
-                    <li>When disabled, saved slots maintain current filter settings.</li>
-                  </ul>
-                </td>
-                <td class="gbs-icon gbs-rocker">toggle_off</td>
-              </tr>
               <tr gbs-mono>
                 <td>
                   Monochrome interface
@@ -1001,7 +1014,9 @@
         <section name="developer" hidden>
           <fieldset class="gbs-fieldset">
             <legend class="gbs-fieldset__legend gbs-fieldset__legend--help">
-              <div class="gbs-icon">input</div>
+              <svg class="gbs-wrench" viewBox="0 0 24 24">
+            <path d="M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.400-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.100.9 10.1 2.9 12.1c1.900 1.9 4.600 2.400 6.900 1.500l9.100 9.100c.4.400 1 .4 1.4 0l2.300-2.300c.5-.4.5-1.1.1-1.4z" />
+          </svg>
               <div>Advanced Options</div>
             </legend>
             <div class="gbs-flex">
@@ -1292,7 +1307,7 @@
         <section name="system" hidden>
           <fieldset class="gbs-fieldset">
             <legend class="gbs-fieldset__legend">
-              <div class="gbs-icon">bolt</div>
+              <svg class="gbs-svg" viewBox="0 0 24 24"><path d="M6 6h12v12H6zM10 10h4v4h-4zM9 6V2.5M12 6V2.5M15 6V2.5M9 21.500V18M12 21.5V18M15 21.5V18M6 9H2.5M6 12H2.5M6 15H2.5M21.5 9H18M21.5 12H18M21.5 15H18" /></svg>
               <div>System</div>
             </legend>
             <div class="gbs-flex">
@@ -1363,11 +1378,11 @@
 
             <div class="gbs-flex gbs-margin__bottom--16">
               <button class="gbs-button gbs-button__control" gbs-wifi-ap>
-                <div class="gbs-icon">location_on</div>
+                <svg class="gbs-svg" viewBox="0 0 24 24"><path d="M11 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0M8.500 8.500a5 5 0 0 0 0 7M15.500 8.500a5 5 0 0 1 0 7M5.600 5.600a9 9 0 0 0 0 12.800M18.400 5.600a9 9 0 0 1 0 12.800" /></svg>
                 <div>Access Point</div>
               </button>
               <button class="gbs-button gbs-button__control" gbs-wifi-station>
-                <div class="gbs-icon">radio</div>
+                <svg class="gbs-svg" viewBox="0 0 24 24"><path d="M4 14h16a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zM7 17h.01M10.500 17h.01M16 14v-4M13 7.500a4.200 4.200 0 0 1 6 0M10.500 5a7.800 7.800 0 0 1 11 0" /></svg>
                 <div gbs-wifi-station-ssid>Station</div>
               </button>
             </div>
@@ -1413,7 +1428,7 @@
           </fieldset>
           <fieldset class="gbs-fieldset gbs-info">
             <legend class="gbs-fieldset__legend">
-              <div class="gbs-icon">tune</div>
+              <svg class="gbs-svg" viewBox="0 0 24 24"><path d="M2 12h4l3-8 6 16 3-8h4" /></svg>
               <div>System Info</div>
             </legend>
             <dl>

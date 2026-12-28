@@ -123,18 +123,18 @@ Si5351mcu Si;
 
 #define THIS_DEVICE_MASTER
 #ifdef THIS_DEVICE_MASTER
-const char *ap_ssid = "gbscontrol";
+const char *ap_ssid = "GBSC";
 const char *ap_password = "qqqqqqqq";
 // change device_hostname_full and device_hostname_partial to rename the device
 // (allows 2 or more on the same network)
 // new: only use _partial throughout, comply to standards
-const char *device_hostname_full = "gbscontrol.local";
-const char *device_hostname_partial = "gbscontrol"; // for MDNS
+const char *device_hostname_full = "gbsc.local";
+const char *device_hostname_partial = "gbsc"; // for MDNS
 //
 static const char ap_info_string[] PROGMEM =
-    "(WiFi): AP mode (SSID: gbscontrol, pass 'qqqqqqqq'): Access 'gbscontrol.local' in your browser";
+    "(WiFi): AP mode (SSID: GBSC, pass 'qqqqqqqq'): Access 'gbsc.local' in your browser";
 static const char st_info_string[] PROGMEM =
-    "(WiFi): Access 'http://gbscontrol:80' or 'http://gbscontrol.local' (or device IP) in your browser";
+    "(WiFi): Access 'http://gbsc:80' or 'http://gbsc.local' (or device IP) in your browser";
 #else
 const char *ap_ssid = "gbsslave";
 const char *ap_password = "qqqqqqqq";
@@ -158,9 +158,13 @@ PersWiFiManager persWM(server, dnsServer);
 #define DEBUG_IN_PIN D6 // marked "D12/MISO/D6" (Wemos D1) or D6 (Lolin NodeMCU)
 // SCL = D1 (Lolin), D15 (Wemos D1) // ESP8266 Arduino default map: SCL
 // SDA = D2 (Lolin), D14 (Wemos D1) // ESP8266 Arduino default map: SDA
-#define LEDON                     \
-    pinMode(LED_BUILTIN, OUTPUT); \
-    digitalWrite(LED_BUILTIN, LOW)
+#define LEDON                             \
+    do {                                  \
+        if (uopt->statusLed) {            \
+            pinMode(LED_BUILTIN, OUTPUT); \
+            digitalWrite(LED_BUILTIN, LOW); \
+        }                                 \
+    } while (0)
 #define LEDOFF                       \
     digitalWrite(LED_BUILTIN, HIGH); \
     pinMode(LED_BUILTIN, INPUT)
@@ -7147,6 +7151,7 @@ void loadDefaultUserOptions()
     uopt->scanlineStrength = 0x30;           // #18
     uopt->disableExternalClockGenerator = 0; // #19
     uopt->ledAutoOff = 0;                    // #20
+    uopt->statusLed = 1;                     // #22
     uopt->lossDelay = 1;                     // #21 (3 seconds)
 }
 
@@ -7469,10 +7474,16 @@ void setup()
             if (uopt->lossDelay > 4)
                 uopt->lossDelay = 1;
 
+            uopt->statusLed = (uint8_t)(f.read() - '0'); // #22
+            if (uopt->statusLed > 1)
+                uopt->statusLed = 1; // older preference files don't have it
+
             f.close();
         }
     }
 
+
+    LEDON; // light up during startup, unless the status LED is turned off
 
     GBS::PAD_CKIN_ENZ::write(1); // disable to prevent startup spike damage
     externalClockGenDetectAndInitialize();
@@ -7776,6 +7787,9 @@ void updateWebSocketData()
             if (uopt->disableExternalClockGenerator) {
                 toSend[5] |= (1 << 2);
             }
+            if (uopt->statusLed) {
+                toSend[5] |= (1 << 5);
+            }
             if (uopt->ledAutoOff) {
                 toSend[5] |= (1 << 3);
             }
@@ -7853,10 +7867,14 @@ void updateOutputRate()
     static uint16_t lastMode = 0;
     uint16_t mode = (rto->presetID << 8) | rto->videoStandardInput;
 
-    if (rto->sourceDisconnected || rto->noSyncCounter > 0 || rto->outModeHdBypass || mode != lastMode) {
+    if (rto->sourceDisconnected || rto->outModeHdBypass || mode != lastMode) {
         lastMode = mode;
         changedAt = millis();
         outputHzX100 = 0;
+        return;
+    }
+    if (rto->noSyncCounter > 0) {
+        changedAt = millis(); // wait for a stable picture before measuring
         return;
     }
     if (infoRequestedAt == 0 || millis() - infoRequestedAt > 5000 || millis() - changedAt < 3000 ||
@@ -9083,6 +9101,15 @@ void handleType2Command(char argument)
 {
     myLog("user", argument);
     switch (argument) {
+        case 'j':
+            uopt->statusLed = !uopt->statusLed;
+            if (!uopt->statusLed) {
+                LEDOFF;
+            } else if (!rto->sourceDisconnected) {
+                LEDON;
+            }
+            saveUserPrefs();
+            break;
         case 'k':
             uopt->ledAutoOff = !uopt->ledAutoOff;
             if (!uopt->ledAutoOff && !rto->sourceDisconnected) {
@@ -9943,74 +9970,62 @@ void startWebserver()
         request->send(200, "application/json", json);
     });
 
-    server.on("/slot/remove", HTTP_GET, [](AsyncWebServerRequest *request) {
+    server.on("/slot/rename", HTTP_GET, [](AsyncWebServerRequest *request) {
         bool result = false;
-        int params = request->params();
-        AsyncWebParameter *p = request->getParam(0);
-        char param = p->name().charAt(0);
-        if (params > 0)
-        {
-            if (param == '0')
-            {
-                SerialM.println("Wait...");
+
+        if (ESP.getFreeHeap() > 10000 && request->hasParam("index") && request->hasParam("name")) {
+            int index = request->getParam("index")->value().toInt();
+            SlotMetaArray slotsObject;
+            File file = SPIFFS.open(SLOTS_FILE, "r");
+
+            if (file && index >= 0 && index < SLOTS_TOTAL) {
+                file.read((byte *)&slotsObject, sizeof(slotsObject));
+                file.close();
+                memset(slotsObject.slot[index].name, 0, sizeof(slotsObject.slot[index].name));
+                request->getParam("name")->value().toCharArray(
+                    slotsObject.slot[index].name, sizeof(slotsObject.slot[index].name));
+
+                file = SPIFFS.open(SLOTS_FILE, "w");
+                file.write((byte *)&slotsObject, sizeof(slotsObject));
+                file.close();
                 result = true;
             }
-            else
-            {
-                Ascii8 slot = uopt->presetSlot;
-                Ascii8 nextSlot;
-                auto currentSlot = slotIndexMap.indexOf(slot);
+        }
 
-                SlotMetaArray slotsObject;
-                File slotsBinaryFileRead = SPIFFS.open(SLOTS_FILE, "r");
-                slotsBinaryFileRead.read((byte *)&slotsObject, sizeof(slotsObject));
-                slotsBinaryFileRead.close();
-                String slotName = slotsObject.slot[currentSlot].name;
+        request->send(200, "application/json", result ? "true" : "false");
+    });
 
-                // remove preset files
-                SPIFFS.remove("/preset_ntsc." + String((char)slot));
-                SPIFFS.remove("/preset_pal." + String((char)slot));
-                SPIFFS.remove("/preset_ntsc_480p." + String((char)slot));
-                SPIFFS.remove("/preset_pal_576p." + String((char)slot));
-                SPIFFS.remove("/preset_ntsc_720p." + String((char)slot));
-                SPIFFS.remove("/preset_ntsc_1080p." + String((char)slot));
-                SPIFFS.remove("/preset_medium_res." + String((char)slot));
-                SPIFFS.remove("/preset_vga_upscale." + String((char)slot));
-                SPIFFS.remove("/preset_unknown." + String((char)slot));
+    // empties one slot; the other slots stay where they are
+    server.on("/slot/remove", HTTP_GET, [](AsyncWebServerRequest *request) {
+        bool result = false;
 
-                uint8_t loopCount = 0;
-                uint8_t flag = 1;
-                while (flag != 0)
-                {
-                    slot = slotIndexMap[currentSlot + loopCount];
-                    nextSlot = slotIndexMap[currentSlot + loopCount + 1];
-                    flag = 0;
-                    flag += SPIFFS.rename("/preset_ntsc." + String((char)(nextSlot)), "/preset_ntsc." + String((char)slot));
-                    flag += SPIFFS.rename("/preset_pal." + String((char)(nextSlot)), "/preset_pal." + String((char)slot));
-                    flag += SPIFFS.rename("/preset_ntsc_480p." + String((char)(nextSlot)), "/preset_ntsc_480p." + String((char)slot));
-                    flag += SPIFFS.rename("/preset_pal_576p." + String((char)(nextSlot)), "/preset_pal_576p." + String((char)slot));
-                    flag += SPIFFS.rename("/preset_ntsc_720p." + String((char)(nextSlot)), "/preset_ntsc_720p." + String((char)slot));
-                    flag += SPIFFS.rename("/preset_ntsc_1080p." + String((char)(nextSlot)), "/preset_ntsc_1080p." + String((char)slot));
-                    flag += SPIFFS.rename("/preset_medium_res." + String((char)(nextSlot)), "/preset_medium_res." + String((char)slot));
-                    flag += SPIFFS.rename("/preset_vga_upscale." + String((char)(nextSlot)), "/preset_vga_upscale." + String((char)slot));
-                    flag += SPIFFS.rename("/preset_unknown." + String((char)(nextSlot)), "/preset_unknown." + String((char)slot));
+        if (ESP.getFreeHeap() > 10000 && request->hasParam("index")) {
+            int index = request->getParam("index")->value().toInt();
+            SlotMetaArray slotsObject;
+            File file = SPIFFS.open(SLOTS_FILE, "r");
 
-                    slotsObject.slot[currentSlot + loopCount].slot = slotsObject.slot[currentSlot + loopCount + 1].slot;
-                    slotsObject.slot[currentSlot + loopCount].presetID = slotsObject.slot[currentSlot + loopCount + 1].presetID;
-                    slotsObject.slot[currentSlot + loopCount].scanlines = slotsObject.slot[currentSlot + loopCount + 1].scanlines;
-                    slotsObject.slot[currentSlot + loopCount].scanlinesStrength = slotsObject.slot[currentSlot + loopCount + 1].scanlinesStrength;
-                    slotsObject.slot[currentSlot + loopCount].wantVdsLineFilter = slotsObject.slot[currentSlot + loopCount + 1].wantVdsLineFilter;
-                    slotsObject.slot[currentSlot + loopCount].wantStepResponse = slotsObject.slot[currentSlot + loopCount + 1].wantStepResponse;
-                    slotsObject.slot[currentSlot + loopCount].wantPeaking = slotsObject.slot[currentSlot + loopCount + 1].wantPeaking;
-                    // slotsObject.slot[currentSlot + loopCount].name = slotsObject.slot[currentSlot + loopCount + 1].name;
-                    strncpy(slotsObject.slot[currentSlot + loopCount].name, slotsObject.slot[currentSlot + loopCount + 1].name, 25);
-                    loopCount++;
+            if (file && index >= 0 && index < SLOTS_TOTAL && index < (int)slotIndexMap.length()) {
+                file.read((byte *)&slotsObject, sizeof(slotsObject));
+                file.close();
+
+                const char *types[] = {"ntsc", "pal", "ntsc_480p", "pal_576p", "ntsc_720p",
+                                       "ntsc_1080p", "medium_res", "vga_upscale", "unknown"};
+                for (uint8_t i = 0; i < 9; i++) {
+                    SPIFFS.remove(String("/preset_") + types[i] + "." + slotIndexMap[index]);
                 }
 
-                File slotsBinaryFileWrite = SPIFFS.open(SLOTS_FILE, "w");
-                slotsBinaryFileWrite.write((byte *)&slotsObject, sizeof(slotsObject));
-                slotsBinaryFileWrite.close();
-                SerialM.println("Preset \"" + slotName + "\" removed");
+                slotsObject.slot[index].presetID = 0;
+                slotsObject.slot[index].scanlines = 0;
+                slotsObject.slot[index].scanlinesStrength = 0;
+                slotsObject.slot[index].wantVdsLineFilter = false;
+                slotsObject.slot[index].wantStepResponse = true;
+                slotsObject.slot[index].wantPeaking = true;
+                char emptySlotName[25] = "Empty                   ";
+                strncpy(slotsObject.slot[index].name, emptySlotName, 25);
+
+                file = SPIFFS.open(SLOTS_FILE, "w");
+                file.write((byte *)&slotsObject, sizeof(slotsObject));
+                file.close();
                 result = true;
             }
         }
@@ -10081,42 +10096,6 @@ void startWebserver()
         request->send(200, "application/json", wifiMode == WIFI_AP ? "{\"mode\":\"ap\"}" : "{\"mode\":\"sta\",\"ssid\":\"" + WiFi.SSID() + "\"}");
     });
 
-    server.on("/gbs/restore-filters", HTTP_GET, [](AsyncWebServerRequest *request) {
-        SlotMetaArray slotsObject;
-        File slotsBinaryFileRead = SPIFFS.open(SLOTS_FILE, "r");
-        bool result = false;
-        if (slotsBinaryFileRead) {
-            slotsBinaryFileRead.read((byte *)&slotsObject, sizeof(slotsObject));
-            slotsBinaryFileRead.close();
-            auto currentSlot = slotIndexMap.indexOf(uopt->presetSlot);
-            if (currentSlot == -1) {
-                goto fail;
-            }
-
-            uopt->wantScanlines = slotsObject.slot[currentSlot].scanlines;
-
-            SerialM.print(F("slot: "));
-            SerialM.println(uopt->presetSlot);
-            SerialM.print(F("scanlines: "));
-            if (uopt->wantScanlines) {
-                SerialM.println(F("on (Line Filter recommended)"));
-            } else {
-                disableScanlines();
-                SerialM.println("off");
-            }
-            saveUserPrefs();
-
-            uopt->scanlineStrength = slotsObject.slot[currentSlot].scanlinesStrength;
-            uopt->wantVdsLineFilter = slotsObject.slot[currentSlot].wantVdsLineFilter;
-            uopt->wantStepResponse = slotsObject.slot[currentSlot].wantStepResponse;
-            uopt->wantPeaking = slotsObject.slot[currentSlot].wantPeaking;
-            result = true;
-        }
-
-        fail:
-        request->send(200, "application/json", result ? "true" : "false");
-    });
-
     //webSocket.onEvent(webSocketEvent);
 
     persWM.setConnectNonBlock(true);
@@ -10160,15 +10139,14 @@ void startWebserver()
 
 void initUpdateOTA()
 {
-    ArduinoOTA.setHostname("GBS OTA");
+    ArduinoOTA.setHostname("GBSC");
 
-    // ArduinoOTA.setPassword("admin");
+    ArduinoOTA.setPassword("GBSC");
     // Password can be set with it's md5 value as well
     // MD5(admin) = 21232f297a57a5a743894a0e4a801fc3
     //ArduinoOTA.setPasswordHash("21232f297a57a5a743894a0e4a801fc3");
 
-    // update: no password is as (in)secure as this publicly stated hash..
-    // rely on the user having to enable the OTA feature on the web ui
+    // OTA also has to be switched on in the web ui before every update
 
     ArduinoOTA.onStart([]() {
         String type;
@@ -10432,6 +10410,7 @@ void saveUserPrefs()
     f.write(uopt->disableExternalClockGenerator + '0'); // #19
     f.write(uopt->ledAutoOff + '0');                    // #20
     f.write(uopt->lossDelay + '0');                     // #21
+    f.write(uopt->statusLed + '0');                     // #22
 
 
     f.close();
